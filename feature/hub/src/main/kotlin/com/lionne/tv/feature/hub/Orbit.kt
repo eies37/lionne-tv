@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -86,9 +87,16 @@ internal fun OrbitCarousel(
         label = "Orbite",
     )
     val tracker = remember { PressTracker() }
+    // Le gestionnaire de touches est conservé d'une composition à l'autre : il doit toujours lire
+    // la carte et les actions à jour (sinon il garde la liste vide du chargement).
+    val currentItem by rememberUpdatedState(items.getOrNull(selected))
+    val activate by rememberUpdatedState(onActivate)
+    val longPress by rememberUpdatedState(onLongPress)
+    val move by rememberUpdatedState(onMove)
+    val changeGroup by rememberUpdatedState(onChangeGroup)
 
     fun handleKey(event: KeyEvent): Boolean {
-        val item = items.getOrNull(selected)
+        val item = currentItem
         if (event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter) {
             Log.d("Clairine", "orbite : OK ${event.type} (répétition ${event.nativeKeyEvent.repeatCount})")
             when (event.type) {
@@ -97,10 +105,10 @@ internal fun OrbitCarousel(
                     tracker.longFired = false
                 } else if (tracker.pressed && !tracker.longFired) {
                     tracker.longFired = true
-                    item?.let(onLongPress)
+                    item?.let(longPress)
                 }
                 KeyEventType.KeyUp -> {
-                    if (tracker.pressed && !tracker.longFired) item?.let(onActivate)
+                    if (tracker.pressed && !tracker.longFired) item?.let(activate)
                     tracker.pressed = false
                 }
             }
@@ -108,11 +116,11 @@ internal fun OrbitCarousel(
         }
         if (event.type != KeyEventType.KeyDown) return false
         return when (event.key) {
-            Key.DirectionRight -> { onMove(1); true }
-            Key.DirectionLeft -> { onMove(-1); true }
-            Key.DirectionUp -> { onChangeGroup(-1); true }
-            Key.DirectionDown -> { onChangeGroup(1); true }
-            Key.MediaPlay, Key.MediaPlayPause -> { item?.let(onActivate); true }
+            Key.DirectionRight -> { move(1); true }
+            Key.DirectionLeft -> { move(-1); true }
+            Key.DirectionUp -> { changeGroup(-1); true }
+            Key.DirectionDown -> { changeGroup(1); true }
+            Key.MediaPlay, Key.MediaPlayPause -> { item?.let(activate); true }
             else -> false
         }
     }
@@ -121,7 +129,7 @@ internal fun OrbitCarousel(
         modifier = modifier
             .focusRequester(focusRequester)
             .onFocusChanged { onFocusChanged(it.isFocused) }
-            .onKeyEvent(::handleKey)
+            .onKeyEvent { handleKey(it) }
             .focusable()
             .semantics { contentDescription = group?.title ?: "Orbite" },
     ) {

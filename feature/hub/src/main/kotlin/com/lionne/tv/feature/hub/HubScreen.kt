@@ -282,8 +282,8 @@ fun HubScreen(
                         state = state.claire,
                         animated = animated,
                         voiceAvailable = state.voiceAvailable,
-                        onSubmit = ::askClaire,
-                        onVoice = ::startVoice,
+                        onSubmit = { askClaire(it) },
+                        onVoice = { startVoice() },
                         onResult = { item ->
                             viewModel.closeClaire()
                             viewModel.focusOnOrbit = true
