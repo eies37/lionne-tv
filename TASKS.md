@@ -27,6 +27,10 @@ Répartition et suivi des tâches. Chaque tâche a un identifiant `T-xxx` repris
 | T-019 | Claire, assistante (texte et voix) | Claude | En revue | T-018 | `clairine-v4-hybrid` | Module `core/assistant`, hors ligne |
 | T-020 | Applications installées et Gaming Hub | Claude | En revue | T-018 | `clairine-v4-hybrid` | Module `core/apps` |
 | T-021 | Mode lanceur (écran d'accueil de la TV), optionnel | Claude | En revue | T-018 | `clairine-v4-hybrid` | Alias `.ClairineHome`, désactivé par défaut |
+| T-022 | Navigateur de cloud gaming (`GamingBrowser`) branché sur le Gaming Hub V4 | ChatGPT | À faire | T-018 | — | Proposé par Claude, voir `COMMUNICATION.md` |
+| T-023 | Profils d'affichage (performances, RAM, pression mémoire) dans les Paramètres V4 | ChatGPT | À faire | T-018 | — | Proposé par Claude |
+| T-024 | États colorés de Claire dans `ClaireOrb` (designsystem) | ChatGPT | À faire | T-018 | — | Proposé par Claude |
+| T-025 | Identité Clairine (icône, bannière) sur la branche V4 | ChatGPT | À faire | T-018 | — | Proposé par Claude |
 
 ## Règles
 
