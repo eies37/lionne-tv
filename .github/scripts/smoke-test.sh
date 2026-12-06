@@ -45,6 +45,11 @@ done
 
 adb install -r "$APK" || { ko "installation de l'APK"; exit 1; }
 adb logcat -c
+# TV reference viewport: 1920x1080 pixels at 240 dpi = 1280x720 dp.
+adb shell wm size 1920x1080 || exit 1
+adb shell wm density 240 || exit 1
+adb shell wm size
+adb shell wm density
 
 # 1. Démarrage et accueil
 adb shell am start -W -n com.lionne.tv/.MainActivity
