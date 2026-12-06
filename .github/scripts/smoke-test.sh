@@ -66,7 +66,7 @@ expect player.xml "Direct de test HLS" "Lecteur"
 adb shell input keyevent KEYCODE_DPAD_UP
 sleep 2
 dump_ui zap.xml
-expect zap.xml "Direct de test Unified" "Zapping"
+expect zap.xml "Direct de test DASH" "Zapping"
 
 # 4. Laisser la lecture tourner, puis chercher une erreur de lecture
 sleep 20
