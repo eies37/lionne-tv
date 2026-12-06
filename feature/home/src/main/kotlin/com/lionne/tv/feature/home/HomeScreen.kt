@@ -314,7 +314,7 @@ private fun HomeContent(
                 SelectionPreview(preview, true)
             } else {
                 Row(Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AuroraClairePanel(previewState, animate, lowMemory || memoryPressure, Modifier.width(150.dp))
+                    AuroraClairePanel(previewState, animate, lowMemory || memoryPressure, Modifier.width(180.dp))
                     Box(Modifier.weight(1f)) {
                         SelectionPreview(preview, false, 0)
                     }
@@ -415,13 +415,16 @@ private fun AuroraSystemStatus(performanceMode: String, compact: Boolean) {
 private fun NavTile(label: String, selectedLabel: String, symbol: Int, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val brand = LocalBrand.current
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(10.dp)
-    Button(
+    val shape = RoundedCornerShape(24.dp)
+    androidx.tv.material3.Surface(
         onClick = onClick,
+        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(shape = shape),
+        colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color(0xFF175A86)),
         modifier = modifier.onFocusChanged { focused = it.isFocused }
-            .border(if (focused) 2.dp else 1.dp, brand.primary.copy(alpha = if (focused || selected) 0.95f else 0.20f), shape),
+            .background(Brush.verticalGradient(listOf(Color(0xFF4ABBEA).copy(alpha = if (selected || focused) 0.55f else 0.12f), Color(0xFF182A60).copy(alpha = 0.60f))), shape)
+            .border(if (focused || selected) 2.dp else 1.dp, Color(0xFF80E7FF).copy(alpha = if (focused || selected) 1f else 0.18f), shape),
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Canvas(Modifier.size(15.dp)) {
                 val ink = Color(0xFF67C9FF)
                 val w = size.width
@@ -435,6 +438,7 @@ private fun NavTile(label: String, selectedLabel: String, symbol: Int, selected:
                     else -> { drawCircle(ink, w*.38f, style = Stroke(stroke)); drawCircle(ink, w*.13f, style = Stroke(stroke)); repeat(8) { val a = it*PI.toFloat()/4; val d = Offset(kotlin.math.cos(a), sin(a)); drawLine(ink, center+d*w*.38f, center+d*w*.49f, stroke) } }
                 }
             }
+            Spacer(Modifier.width(6.dp))
             Text(if (selected) selectedLabel else label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -618,11 +622,11 @@ private fun AuroraShortcutTile(title: String, subtitle: String, accent: Color, o
 private fun AuroraClairePanel(state: Int, animate: Boolean, lightweight: Boolean, modifier: Modifier = Modifier) {
     val brand = LocalBrand.current
     val shape = RoundedCornerShape(18.dp)
-    Column(modifier.height(180.dp)
+    Column(modifier.height(210.dp)
         .background(Brush.verticalGradient(listOf(Color(0xFF182B58).copy(alpha = 0.75f), Color(0xFF0B142D).copy(alpha = 0.9f))), shape)
         .border(1.dp, Color(0xFF83B9FF).copy(alpha = 0.45f), shape)
         .padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        ClaireOrb(state, animate, !lightweight, lightweight, 76)
+        ClaireOrb(state, animate, !lightweight, lightweight, 110)
         Text("Claire", color = Color(0xFF80E7FF), style = MaterialTheme.typography.titleMedium)
         Canvas(Modifier.fillMaxWidth().height(16.dp)) {
             for (i in 0 until 40) {
@@ -643,7 +647,7 @@ private fun SelectionPreview(entry: MediaEntry, compact: Boolean, horizontalInse
     Box(
         Modifier.fillMaxWidth()
             .padding(horizontal = horizontalInset.dp)
-            .height(if (compact) 64.dp else 180.dp)
+            .height(if (compact) 64.dp else 210.dp)
             .clip(shape)
             .background(Brush.horizontalGradient(listOf(brand.surface, brand.primary.copy(alpha = 0.18f))))
             .border(1.dp, Brush.horizontalGradient(listOf(Color(0xFF78DFFF).copy(alpha = 0.70f), Color(0xFFA48AFF).copy(alpha = 0.45f))), shape)
