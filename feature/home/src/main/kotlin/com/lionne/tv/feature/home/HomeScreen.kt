@@ -258,10 +258,7 @@ private fun HomeContent(
                     Text(if (previewState == 0) "Claire · non connectée" else "Claire · aperçu visuel", style = MaterialTheme.typography.labelMedium, color = brand.onSurfaceMuted)
                 }
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("AURORA FUSION", style = MaterialTheme.typography.labelMedium, color = brand.primary)
-                Text(Build.MODEL + " · " + PERFORMANCE_MODES[modeIndex], style = MaterialTheme.typography.labelSmall, color = brand.onSurfaceMuted)
-            }
+            AuroraSystemStatus(PERFORMANCE_MODES[modeIndex], compact)
         }
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 4.dp)
@@ -352,6 +349,52 @@ private fun HomeContent(
             if (targetFocused) return@LaunchedEffect
             runCatching { focusTarget.requestFocus() }
         }
+    }
+}
+
+@Composable
+private fun AuroraSystemStatus(performanceMode: String, compact: Boolean) {
+    val context = LocalContext.current
+    val brand = LocalBrand.current
+    val connectivity = remember(context) { context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager }
+    var clock by remember { mutableStateOf(android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date())) }
+    var network by remember { mutableStateOf("Réseau…") }
+    LaunchedEffect(context) {
+        while (true) {
+            clock = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date())
+            network = runCatching {
+                val caps = connectivity?.let { it.getNetworkCapabilities(it.activeNetwork) }
+                when {
+                    caps == null -> "Hors ligne"
+                    caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+                    caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+                    caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile"
+                    else -> "Réseau"
+                }
+            }.getOrDefault("Réseau inconnu")
+            delay(15000)
+        }
+    }
+    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(clock, style = MaterialTheme.typography.titleMedium, color = Color.White)
+            Canvas(Modifier.size(16.dp)) {
+                val ink = if (network == "Hors ligne" || network == "Réseau inconnu") brand.onSurfaceMuted else Color(0xFF80E7FF)
+                if (network == "Wi-Fi") {
+                    for (n in 1..3) {
+                        val span = size.width * n / 3f
+                        drawArc(ink, 220f, 100f, false, topLeft = Offset(center.x - span / 2f, size.height * 0.8f - span / 2f), size = Size(span, span), style = Stroke(1.2.dp.toPx()))
+                    }
+                    drawCircle(ink, 1.4.dp.toPx(), Offset(center.x, size.height * 0.8f))
+                } else {
+                    drawCircle(ink, size.minDimension * 0.25f, style = Stroke(1.5.dp.toPx()))
+                    if (network != "Hors ligne" && network != "Réseau inconnu") drawCircle(ink, size.minDimension * 0.13f)
+                }
+            }
+            Text(network, style = MaterialTheme.typography.labelSmall, color = brand.onSurfaceMuted)
+        }
+        Text("AURORA FUSION · " + performanceMode, style = MaterialTheme.typography.labelSmall, color = brand.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (!compact) Text(Build.MODEL, style = MaterialTheme.typography.labelSmall, color = brand.onSurfaceMuted)
     }
 }
 
