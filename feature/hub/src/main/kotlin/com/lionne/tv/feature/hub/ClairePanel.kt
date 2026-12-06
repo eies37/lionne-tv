@@ -88,8 +88,9 @@ internal fun ClairePanel(
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.55f)),
     ) {
+        // En haut de l'écran : le clavier de la TV (Fire TV, Android TV) occupe la moitié basse.
         HoloPanel(
-            modifier = Modifier.align(Alignment.Center).width(620.dp),
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 28.dp).width(640.dp),
             emphasis = 1f,
             padding = 24.dp,
         ) {
@@ -123,6 +124,13 @@ internal fun ClairePanel(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             state.results.take(4).forEach { item ->
                                 ClaireChip(label = item.title, icon = ClairineIcon.Play, onClick = { onResult(item) })
+                            }
+                        }
+                    }
+                    if (state.suggestions.isNotEmpty()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            state.suggestions.forEach { suggestion ->
+                                ClaireChip(label = suggestion, onClick = { onSubmit(suggestion) })
                             }
                         }
                     }
@@ -163,13 +171,6 @@ internal fun ClairePanel(
                         // Pas de dictée sur Fire TV (le micro de la télécommande est réservé à Alexa).
                         if (voiceAvailable) RoundButton(icon = ClairineIcon.Mic, label = "Parler à Claire", onClick = onVoice)
                         RoundButton(icon = ClairineIcon.Play, label = "Envoyer", onClick = { submit() })
-                    }
-                    if (state.suggestions.isNotEmpty()) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            state.suggestions.forEach { suggestion ->
-                                ClaireChip(label = suggestion, onClick = { onSubmit(suggestion) })
-                            }
-                        }
                     }
                 }
             }

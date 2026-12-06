@@ -190,10 +190,15 @@ expect claire.xml "Mets Big Buck Bunny" "Claire (suggestions)"
 shot 08-claire
 adb shell input text "mets%stears"
 sleep 1
-key KEYCODE_ENTER 3
+key KEYCODE_ENTER 1
 dump_ui claire-play.xml
-expect claire-play.xml "lecture / pause" "Claire (lecteur ouvert)"
 expect claire-play.xml "Tears of Steel" "Claire (« mets tears » lance le film)"
+# Le bandeau du lecteur disparaît après quelques secondes : le journal fait foi.
+if adb logcat -d -s Clairine | grep -q "lecture : .*tears-of-steel"; then
+  ok "Claire : lecture de Tears of Steel lancée"
+else
+  ko "Claire : la lecture de Tears of Steel n'a pas été lancée"
+fi
 shot 09-claire-lecture
 key KEYCODE_BACK 3
 dump_ui claire-back.xml
