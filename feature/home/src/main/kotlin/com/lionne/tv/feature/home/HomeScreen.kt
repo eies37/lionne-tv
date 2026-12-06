@@ -352,13 +352,14 @@ private fun AuroraDashboard(
     val selected = focused?.let { e -> entries.firstOrNull { it.entry.id == e.id } }
         ?: entries.firstOrNull { it.entry.id == targetId } ?: entries.firstOrNull()
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 4.dp)) {
+        val dashboardWidth = maxWidth.value
         val heroHeight = (maxHeight.value * 0.39f).toInt().coerceAtLeast(66)
         val cardHeight = (maxHeight.value * 0.19f).coerceAtLeast(48f).dp
         val tileWidth = ((maxWidth.value - 40f) / 5f).coerceAtLeast(85f).dp
         val bandHeight = (maxHeight.value * 0.15f).coerceAtLeast(44f).dp
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
             Row(Modifier.fillMaxWidth().height(heroHeight.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AuroraClairePanel(claireState, animate, lightweight, Modifier.width((maxWidth.value * 0.16f).dp), heroHeight)
+                AuroraClairePanel(claireState, animate, lightweight, Modifier.width((dashboardWidth * 0.16f).dp), heroHeight)
                 Box(Modifier.weight(1f)) {
                     if (selected != null) SelectionPreview(selected.entry, heroHeight < 120, 0, heroHeight)
                     else Text("Aucun contenu disponible")
