@@ -14,8 +14,8 @@ android {
         applicationId = "com.lionne.tv"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 3
+        versionName = "0.3.0-alpha"
     }
 
     // Signature release : activée seulement si la clé est fournie (secrets GitHub ou variables locales).
@@ -32,6 +32,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (keystoreFile != null) signingConfig = signingConfigs.getByName("release")
+        }
         release {
             if (keystoreFile != null) signingConfig = signingConfigs.getByName("release")
             // Application la plus légère possible : les TV ont peu de stockage.
