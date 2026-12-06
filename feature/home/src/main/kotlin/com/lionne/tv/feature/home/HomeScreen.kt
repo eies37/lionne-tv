@@ -2,6 +2,7 @@ package com.lionne.tv.feature.home
 
 import android.content.Intent
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -96,6 +97,8 @@ private fun HomeContent(
     onSettings: () -> Unit,
 ) {
     val brand = LocalBrand.current
+    val orbTransition = rememberInfiniteTransition(label = "Claire")
+    val orbPulse by orbTransition.animateFloat(initialValue = 0.55f, targetValue = 1f, animationSpec = infiniteRepeatable(tween(1600), RepeatMode.Reverse), label = "Claire glow")
     var section by remember { mutableStateOf("Media") }
     val context = LocalContext.current
     var launchError by remember { mutableStateOf<String?>(null) }
@@ -164,7 +167,7 @@ private fun HomeContent(
                 ) {
                     Box(
                         modifier = Modifier.width(58.dp).height(58.dp)
-                            .background(Brush.radialGradient(listOf(Color.White, Color(0xFF48DFFF), Color(0xFF6550D8), Color(0xFF18254B))), RoundedCornerShape(50)),
+                            .background(Brush.radialGradient(listOf(Color.White, Color(0xFF48DFFF).copy(alpha = orbPulse), Color(0xFF6550D8), Color(0xFF18254B))), RoundedCornerShape(50)),
                     )
                     Text("Claire", color = Color(0xFF8DEEFF), style = MaterialTheme.typography.titleMedium)
                     Text("Que regarder ?", style = MaterialTheme.typography.labelSmall)
@@ -192,10 +195,20 @@ private fun HomeContent(
                 }
             }
         }
+        Box(Modifier.weight(1f)) {
         CatalogRows(state, listState, targetId, targetRowKey, focusTarget, viewModel, onPlay) { entry, isTarget ->
             focusedEntry = entry
             if (isTarget) targetFocused = true
         }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Gaming Hub", color = Color(0xFF8DEEFF))
+            Button(onClick = { openLink("https://www.xbox.com/play") }) { Text("Xbox") }
+            Button(onClick = { openLink("https://play.geforcenow.com/") }) { Text("GeForce NOW") }
+            Button(onClick = { openLink("https://luna.amazon.com/") }) { Text("Luna") }
+            Button(onClick = { section = "Applications" }) { Text("Applications") }
+        }
+        launchError?.let { Text(it, color = Color(0xFFFFB4AB)) }
         } else {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(24.dp),
