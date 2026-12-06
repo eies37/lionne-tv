@@ -170,7 +170,13 @@ if focus_via_keys "Paramètres" KEYCODE_DPAD_UP KEYCODE_DPAD_UP KEYCODE_DPAD_UP 
     sleep 2
   fi
   dump_ui home-final.xml
-  expect home-final.xml "Direct de test HLS" "Retour des Paramètres"
+  expect home-final.xml "Clairine TV" "Retour des Paramètres"
+  expect home-final.xml "● Média" "Retour vers la médiathèque"
+  if ! grep -qF "Direct de test HLS" "$OUT/home-final.xml" && ! grep -qF "Big Buck Bunny" "$OUT/home-final.xml"; then
+    ko "Retour des Paramètres : aucune vignette média visible"
+  else
+    ok "Retour des Paramètres : contenu média visible"
+  fi
 else
   ko "Navigation D-pad : bouton Paramètres inaccessible"
   cp "$OUT/focus-search.xml" "$OUT/settings-focus-failed.xml"
