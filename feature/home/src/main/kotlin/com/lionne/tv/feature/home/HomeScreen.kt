@@ -1,6 +1,12 @@
 package com.lionne.tv.feature.home
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -101,7 +107,13 @@ private fun HomeContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(brand.appName, style = MaterialTheme.typography.titleLarge, color = brand.primary)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ClaireOrb()
+                Column {
+                    Text(brand.appName, style = MaterialTheme.typography.titleLarge, color = brand.primary)
+                    Text("Claire · non connectée", style = MaterialTheme.typography.labelMedium, color = brand.onSurfaceMuted)
+                }
+            }
             Button(onClick = onSettings) { Text("Paramètres") }
         }
         if (targetId != null) {
@@ -235,6 +247,20 @@ private fun SelectionPreview(entry: MediaEntry) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+/** Sphère légère : aucun moteur 3D ni animation permanente sur les appareils modestes. */
+@Composable
+private fun ClaireOrb() {
+    val color = LocalBrand.current.primary
+    Canvas(Modifier.size(44.dp)) {
+        val radius = size.minDimension / 2f
+        drawCircle(brush = Brush.radialGradient(listOf(color.copy(alpha = 0.65f), Color.Transparent), center = center, radius = radius))
+        drawCircle(color, radius * 0.72f, style = Stroke(width = 1.5.dp.toPx()))
+        drawCircle(color.copy(alpha = 0.5f), radius * 0.92f, style = Stroke(width = 1.dp.toPx()))
+        drawCircle(Color.White, radius * 0.24f)
+        drawLine(color.copy(alpha = 0.7f), Offset(center.x - radius * 0.7f, center.y), Offset(center.x + radius * 0.7f, center.y), strokeWidth = 1.dp.toPx())
     }
 }
 
