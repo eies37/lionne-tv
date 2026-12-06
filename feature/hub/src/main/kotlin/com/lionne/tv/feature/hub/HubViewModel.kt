@@ -16,12 +16,17 @@ import com.lionne.tv.core.assistant.ClaireSection
 import com.lionne.tv.core.data.CatalogRepository
 import com.lionne.tv.core.data.FavoritesStore
 import com.lionne.tv.core.data.GuideRepository
+import com.lionne.tv.core.data.PerformanceMode
 import com.lionne.tv.core.data.SourceFailure
 import com.lionne.tv.core.data.UiPreferences
+import com.lionne.tv.core.data.VisualQuality
+import com.lionne.tv.core.data.visualQuality
+import com.lionne.tv.core.designsystem.ClaireMood
 import com.lionne.tv.core.model.MediaEntry
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -33,6 +38,8 @@ data class ClaireUiState(
     val reply: String = GREETING,
     val results: List<HubItem> = emptyList(),
     val suggestions: List<String> = emptyList(),
+    /** Couleur de Claire : conversation, succès (action), alerte (rien trouvé), erreur. */
+    val mood: ClaireMood = ClaireMood.Speaking,
 ) {
     companion object {
         const val GREETING = "Bonjour, je suis Claire. Que souhaites-tu regarder ?"
@@ -52,11 +59,13 @@ data class HubUiState(
     val appImages: Map<String, Bitmap> = emptyMap(),
     val controllers: List<String> = emptyList(),
     val failureCount: Int = 0,
-    val reducedMotion: Boolean = false,
+    /** Rendu selon le profil d'affichage et la mémoire de l'appareil. */
+    val visual: VisualQuality = VisualQuality(animated = true, lite = false, enhanced = false),
+    /** Aperçu d'un état de Claire choisi dans Paramètres → Affichage. */
+    val clairePreview: ClaireMood? = null,
     /** Fire TV : touche Menu pour Claire, pas de dictée ni de mode lanceur. */
     val fireTv: Boolean = false,
     val voiceAvailable: Boolean = false,
-    val lowPower: Boolean = false,
     val claire: ClaireUiState = ClaireUiState(),
     val notice: String? = null,
     val noticeId: Int = 0,
@@ -70,7 +79,8 @@ data class HubUiState(
 sealed interface HubEvent {
     data class Play(val entry: MediaEntry) : HubEvent
     data class Launch(val packageName: String) : HubEvent
-    data class OpenService(val url: String, val packages: List<String>) : HubEvent
+    /** Page web dans le navigateur intégré (cloud gaming). */
+    data class OpenWeb(val url: String, val title: String) : HubEvent
     data object OpenPlaylists : HubEvent
     data object OpenSystemSettings : HubEvent
     data object OpenHomeChooser : HubEvent
@@ -92,12 +102,13 @@ class HubViewModel(
 
     private val claire = ClaireEngine()
     private val _state = MutableStateFlow(
-        HubUiState(fireTv = device.isFireTv, voiceAvailable = device.voiceInputAvailable, lowPower = device.isLowPower),
+        HubUiState(fireTv = device.isFireTv, voiceAvailable = device.voiceInputAvailable),
     )
     val state: StateFlow<HubUiState> = _state.asStateFlow()
 
     private var installed: List<InstalledApp>? = null
     private var controllers: List<String> = emptyList()
+    private var memoryPressure = false
     private var guideFailures: List<SourceFailure> = emptyList()
 
     /** Catégorie et position mémorisées par espace, pour y revenir au même endroit. */
@@ -110,6 +121,19 @@ class HubViewModel(
         viewModelScope.launch { preferences.settings.collect { rebuild() } }
         // Toute actualisation du catalogue (Paramètres, ailleurs) met l'orbite à jour.
         viewModelScope.launch { catalog.snapshot.collect { rebuild() } }
+        // Profil Intelligent : on surveille la mémoire toutes les 5 s et on coupe les animations si elle sature.
+        viewModelScope.launch {
+            while (true) {
+                if (preferences.settings.value.performance == PerformanceMode.SMART) {
+                    val pressure = device.memoryPressure()
+                    if (pressure != memoryPressure) {
+                        memoryPressure = pressure
+                        rebuild()
+                    }
+                }
+                delay(MEMORY_CHECK_MILLIS)
+            }
+        }
         refresh()
     }
 
@@ -137,7 +161,13 @@ class HubViewModel(
         if (section == current.section) return
         memory[current.section] = current.group?.key to current.position
         val (key, position) = memory[section] ?: (null to 0)
-        _state.value = current.copy(section = section, groups = emptyList(), groupIndex = 0, position = position)
+        _state.value = current.copy(
+            section = section,
+            groups = emptyList(),
+            groupIndex = 0,
+            position = position,
+            clairePreview = null,
+        )
         rebuild(preferredGroup = key)
     }
 
@@ -165,12 +195,23 @@ class HubViewModel(
     fun activate(item: HubItem): HubEvent? = when (val action = item.action) {
         is HubAction.Play -> catalog.snapshot.value?.find(action.entryId)?.let { HubEvent.Play(it) }
         is HubAction.Launch -> HubEvent.Launch(action.packageName)
-        is HubAction.OpenService -> HubEvent.OpenService(action.url, action.packages)
+        is HubAction.OpenService -> openService(action)
         HubAction.OpenPlaylists -> HubEvent.OpenPlaylists
         HubAction.OpenSystemSettings -> HubEvent.OpenSystemSettings
-        HubAction.ToggleReducedMotion -> {
-            preferences.update { it.copy(reducedMotion = !it.reducedMotion) }
-            notice(if (preferences.settings.value.reducedMotion) "Animations réduites." else "Animations complètes.")
+        is HubAction.SetPerformance -> {
+            preferences.update { it.copy(performance = action.mode) }
+            notice("Profil d'affichage : ${action.mode.label}.")
+            null
+        }
+        HubAction.ToggleCustomMotion -> {
+            preferences.update { it.copy(customMotion = !it.customMotion) }
+            notice(if (preferences.settings.value.customMotion) "Animations activées." else "Animations désactivées.")
+            null
+        }
+        HubAction.PreviewClaire -> {
+            val next = (_state.value.clairePreview?.next()) ?: ClaireMood.Idle
+            _state.update { it.copy(clairePreview = next) }
+            rebuild()
             null
         }
         HubAction.ToggleLauncher -> toggleLauncher()
@@ -183,6 +224,14 @@ class HubViewModel(
             null
         }
         HubAction.None -> null
+    }
+
+    /** Service en ligne : application installée, sinon navigateur intégré, sinon message. */
+    private fun openService(action: HubAction.OpenService): HubEvent? {
+        action.packages.firstOrNull { apps.isInstalled(it) }?.let { return HubEvent.Launch(it) }
+        if (action.url != null) return HubEvent.OpenWeb(action.url, action.title)
+        notice("Installe l'application ${action.title} sur la TV pour l'utiliser.")
+        return null
     }
 
     private fun toggleLauncher(): HubEvent? {
@@ -202,13 +251,12 @@ class HubViewModel(
     fun runExternal(context: Context, event: HubEvent) {
         val done = when (event) {
             is HubEvent.Launch -> apps.launch(context, event.packageName)
-            is HubEvent.OpenService -> apps.openService(context, event.url, event.packages)
             HubEvent.OpenSystemSettings -> apps.openSystemSettings(context)
             HubEvent.OpenHomeChooser -> {
                 launcher.openHomeChooser(context)
                 true
             }
-            is HubEvent.Play, HubEvent.OpenPlaylists -> true
+            is HubEvent.Play, is HubEvent.OpenWeb, HubEvent.OpenPlaylists -> true
         }
         if (!done) notice("Impossible d'ouvrir : aucune application compatible sur cette TV.")
     }
@@ -216,7 +264,9 @@ class HubViewModel(
     // --- Claire ---
 
     fun openClaire() {
-        _state.update { it.copy(claire = it.claire.copy(open = true, suggestions = claireSuggestions())) }
+        _state.update {
+            it.copy(claire = it.claire.copy(open = true, mood = ClaireMood.Speaking, suggestions = claireSuggestions()))
+        }
     }
 
     fun closeClaire() {
@@ -229,7 +279,9 @@ class HubViewModel(
 
     /** Claire répond sans action (micro indisponible, par exemple). */
     fun claireSays(message: String) {
-        _state.update { it.copy(claire = it.claire.copy(listening = false, reply = message, results = emptyList())) }
+        _state.update {
+            it.copy(claire = it.claire.copy(listening = false, reply = message, results = emptyList(), mood = ClaireMood.Error))
+        }
     }
 
     fun askClaire(request: String): ClaireOutcome {
@@ -239,6 +291,7 @@ class HubViewModel(
         var event: HubEvent? = null
         var close = true
         var results = emptyList<HubItem>()
+        var mood = ClaireMood.Success
         when (val intent = reply.intent) {
             is ClaireIntent.Play -> event = snapshot?.find(intent.entryId)?.let { HubEvent.Play(it) }
             is ClaireIntent.OpenApp -> event = HubEvent.Launch(intent.packageName)
@@ -252,8 +305,12 @@ class HubViewModel(
                 results = intent.entryIds.mapNotNull { id -> snapshot?.find(id) }
                     .map { mediaItem(it, it.id in ids, nowPlaying = null) }
                 close = false
+                if (results.isEmpty()) mood = ClaireMood.Alert
             }
-            ClaireIntent.None -> close = false
+            ClaireIntent.None -> {
+                close = false
+                mood = if (reply.message.startsWith("Je n'ai rien trouvé")) ClaireMood.Alert else ClaireMood.Speaking
+            }
         }
         _state.update {
             it.copy(
@@ -263,6 +320,7 @@ class HubViewModel(
                     request = request,
                     reply = reply.message,
                     results = results,
+                    mood = mood,
                 ),
             )
         }
@@ -311,6 +369,14 @@ class HubViewModel(
                     failures,
                     versionName,
                     launcherAvailable = device.launcherModeAvailable,
+                    device = DeviceSummary(
+                        model = device.modelName,
+                        memoryMb = device.totalMemoryMb,
+                        lowMemory = device.isLowMemory,
+                        memoryPressure = memoryPressure,
+                        fireTv = device.isFireTv,
+                    ),
+                    clairePreview = current.clairePreview,
                 )
             }
             // On reste dans la même catégorie (repérée par sa clé) si elle existe toujours.
@@ -326,11 +392,13 @@ class HubViewModel(
                     .toMap(),
                 controllers = controllers,
                 failureCount = failures.size,
-                reducedMotion = settings.reducedMotion,
+                visual = settings.visualQuality(lowMemory = device.isLowMemory, memoryPressure = memoryPressure),
             )
         }
     }
 }
+
+private const val MEMORY_CHECK_MILLIS = 5_000L
 
 private fun ClaireSection.toHubSection(): HubSection = when (this) {
     ClaireSection.LIVE -> HubSection.LIVE

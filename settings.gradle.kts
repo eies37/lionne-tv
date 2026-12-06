@@ -38,3 +38,4 @@ include(":feature:home")
 include(":feature:player")
 include(":feature:settings")
 include(":feature:hub")       // interface Clairine V4
+include(":feature:gamingbrowser") // navigateur intégré du Gaming Hub (cloud gaming)

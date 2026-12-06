@@ -1,8 +1,10 @@
 package com.lionne.tv.feature.hub
 
 import com.lionne.tv.core.data.CatalogSnapshot
+import com.lionne.tv.core.data.PerformanceMode
 import com.lionne.tv.core.data.SourceFailure
 import com.lionne.tv.core.data.UiSettings
+import com.lionne.tv.core.designsystem.ClaireMood
 import com.lionne.tv.core.model.ContentType
 import com.lionne.tv.core.model.MediaEntry
 import org.junit.Assert.assertEquals
@@ -59,6 +61,9 @@ class HubModelTest {
         assertEquals(listOf("Mes jeux", "Cloud gaming"), gaming.map { it.title })
         assertEquals("Manette : Manette Xbox", gaming.first().items.single().detail)
         assertEquals(listOf("Cloud gaming"), gamingGroups(emptyList(), emptyList()).map { it.title })
+        val steam = gaming[1].items.single { it.title == "Steam Link" }
+        assertEquals(HubAction.OpenService("Steam Link", null, listOf("com.valvesoftware.steamlink")), steam.action)
+        assertEquals(4, gaming[1].items.size)
 
         val groups = appGroups(apps)
         assertEquals(listOf("Applications TV", "Autres applications"), groups.map { it.title })
@@ -69,17 +74,38 @@ class HubModelTest {
     @Test
     fun `parametres refletent les reglages`() {
         val groups = settingsGroups(
-            UiSettings(reducedMotion = true),
+            UiSettings(performance = PerformanceMode.ULTRA_LIGHT),
             launcherEnabled = false,
             failures = listOf(SourceFailure("m3u", "Ma liste", "HTTP 404")),
             versionName = "4.0.0",
+            device = DeviceSummary("AFTKA", 2048, lowMemory = false, memoryPressure = false, fireTv = true),
+            clairePreview = ClaireMood.Thinking,
         )
-        val items = groups.first().items.associateBy { it.key }
+        assertEquals(listOf("Réglages", "Affichage", "Sources indisponibles"), groups.map { it.title })
+        val items = groups[0].items.associateBy { it.key }
         assertEquals("Listes M3U", items.getValue("settings:playlists").title)
-        assertEquals("Réduites", items.getValue("settings:motion").detail)
         assertEquals("Désactivé", items.getValue("settings:launcher").detail)
-        assertEquals("Sources indisponibles", groups[1].title)
-        assertEquals("HTTP 404", groups[1].items.single().description)
+        val display = groups[1].items.associateBy { it.key }
+        assertEquals("Profil actif", display.getValue("display:ultra_light").detail)
+        assertEquals(null, display.getValue("display:smart").detail)
+        assertEquals(HubAction.SetPerformance(PerformanceMode.SMART), display.getValue("display:smart").action)
+        assertEquals("Aperçu : Réflexion", display.getValue("display:claire-preview").detail)
+        assertEquals("Fire TV", display.getValue("display:device").kicker)
+        assertTrue(display.getValue("display:device").description!!.startsWith("AFTKA · 2048 Mo"))
+        assertEquals("HTTP 404", groups[2].items.single().description)
+    }
+
+    @Test
+    fun `fire tv sans mode lanceur, personnalise avec interrupteur`() {
+        val groups = settingsGroups(
+            UiSettings(performance = PerformanceMode.CUSTOM, customMotion = false),
+            launcherEnabled = false,
+            failures = emptyList(),
+            versionName = "4.0.0",
+            launcherAvailable = false,
+        )
+        assertTrue(groups[0].items.none { it.key == "settings:launcher" })
+        assertEquals("Désactivées", groups[1].items.single { it.key == "display:custom-motion" }.detail)
     }
 
     @Test

@@ -184,11 +184,29 @@ class DeviceProfile(context: Context) {
     val voiceInputAvailable: Boolean =
         pm.queryIntentActivities(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH), 0).isNotEmpty()
 
-    /** Appareil à faible mémoire (Sticks d'entrée de gamme) : animations allégées par défaut. */
-    val isLowPower: Boolean =
-        (appContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
+    private val activityManager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+
+    /** Nom du modèle (« AFTKA » pour une Fire TV Stick 4K Max, par exemple). */
+    val modelName: String = Build.MODEL.orEmpty().ifBlank { "Appareil inconnu" }
+
+    /** Mémoire vive totale, en Mo (0 si inconnue). */
+    val totalMemoryMb: Long = memoryInfo()?.totalMem?.div(1024L * 1024L) ?: 0L
+
+    /**
+     * Appareil peu doté en mémoire (Sticks d'entrée de gamme) : moins de 1,5 Go ou déclaré
+     * « faible mémoire » par le système. Le décor y est allégé.
+     */
+    val isLowMemory: Boolean =
+        activityManager?.isLowRamDevice == true || (totalMemoryMb in 1 until LOW_MEMORY_MB)
+
+    /** Le système manque de mémoire en ce moment (profil Intelligent : on coupe les animations). */
+    fun memoryPressure(): Boolean = memoryInfo()?.lowMemory == true
+
+    private fun memoryInfo(): ActivityManager.MemoryInfo? =
+        activityManager?.let { manager -> ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) } }
 
     private companion object {
         const val FIRE_TV_FEATURE = "amazon.hardware.fire_tv"
+        const val LOW_MEMORY_MB = 1500L
     }
 }

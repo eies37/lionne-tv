@@ -32,6 +32,11 @@ android {
     }
 
     buildTypes {
+        // Même signature que la release quand la clé existe (repris de ChatGPT) : les APK de test
+        // se mettent alors à jour l'un par-dessus l'autre sur la TV, sans désinstaller.
+        debug {
+            if (keystoreFile != null) signingConfig = signingConfigs.getByName("release")
+        }
         release {
             if (keystoreFile != null) signingConfig = signingConfigs.getByName("release")
             // Application la plus légère possible : les TV ont peu de stockage.
@@ -86,6 +91,7 @@ dependencies {
     implementation(project(":feature:player"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:hub"))
+    implementation(project(":feature:gamingbrowser"))
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

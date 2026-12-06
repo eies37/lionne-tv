@@ -70,6 +70,7 @@ internal fun OrbitCarousel(
     animated: Boolean,
     focused: Boolean,
     mood: ClaireMood,
+    enhanced: Boolean,
     focusRequester: FocusRequester,
     onFocusChanged: (Boolean) -> Unit,
     onMove: (Int) -> Unit,
@@ -162,7 +163,9 @@ internal fun OrbitCarousel(
 
         ClaireOrb(
             mood = mood,
+            focused = focused,
             animated = animated,
+            enhanced = enhanced,
             modifier = Modifier
                 .align(Alignment.Center)
                 .offset(y = (-6).dp)

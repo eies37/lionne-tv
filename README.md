@@ -54,7 +54,9 @@ Un menu hexagonal à gauche (TV en direct, Vidéo à la demande, Gaming Hub, App
 
 **Claire** comprend par exemple : « mets Big Buck Bunny », « lance la chaîne Info », « ouvre YouTube », « cherche tests », « montre-moi les films », « ouvre les listes M3U ». Elle fonctionne hors ligne ; la dictée utilise la reconnaissance vocale de la TV.
 
-**Paramètres** : listes M3U, animations réduites, mode lanceur (Android TV uniquement), interface classique.
+**Paramètres** : listes M3U, mode lanceur (Android TV uniquement), interface classique, et **Affichage** : profils Ultra léger, Équilibré, Ultra graphique, Intelligent (par défaut, s'adapte à la mémoire) et Personnalisé, aperçu des états de Claire.
+
+**Gaming Hub** : jeux installés, Xbox Cloud Gaming, GeForce NOW, Amazon Luna et Steam Link. Sans leur application sur la TV, les services en ligne s'ouvrent dans le navigateur intégré (mode curseur : flèches + OK ; Retour pour en sortir).
 
 ### Interface classique et lecteur
 

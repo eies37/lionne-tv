@@ -96,7 +96,8 @@ internal fun ClairePanel(
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
                 ClaireOrb(
-                    mood = if (state.listening) ClaireMood.Listening else ClaireMood.Focused,
+                    mood = if (state.listening) ClaireMood.Listening else state.mood,
+                    focused = true,
                     animated = animated,
                     modifier = Modifier.size(170.dp),
                 )

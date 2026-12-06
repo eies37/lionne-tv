@@ -1,8 +1,10 @@
 package com.lionne.tv.feature.hub
 
 import com.lionne.tv.core.data.CatalogSnapshot
+import com.lionne.tv.core.data.PerformanceMode
 import com.lionne.tv.core.data.SourceFailure
 import com.lionne.tv.core.data.UiSettings
+import com.lionne.tv.core.designsystem.ClaireMood
 import com.lionne.tv.core.designsystem.ClairineIcon
 import com.lionne.tv.core.model.ContentType
 import com.lionne.tv.core.model.MediaEntry
@@ -20,9 +22,15 @@ enum class HubSection(val title: String, val icon: ClairineIcon) {
 sealed interface HubAction {
     data class Play(val entryId: String) : HubAction
     data class Launch(val packageName: String) : HubAction
-    data class OpenService(val url: String, val packages: List<String> = emptyList()) : HubAction
+    /**
+     * Service en ligne : son application si l'une de [packages] est installée, sinon [url] dans le
+     * navigateur intégré ([url] nul : application obligatoire, Steam Link par exemple).
+     */
+    data class OpenService(val title: String, val url: String?, val packages: List<String> = emptyList()) : HubAction
     data object OpenPlaylists : HubAction
-    data object ToggleReducedMotion : HubAction
+    data class SetPerformance(val mode: PerformanceMode) : HubAction
+    data object ToggleCustomMotion : HubAction
+    data object PreviewClaire : HubAction
     data object ToggleLauncher : HubAction
     data object UseClassicHome : HubAction
     data object OpenSystemSettings : HubAction
@@ -138,35 +146,49 @@ private fun mediaGroups(
     return groups.ifEmpty { listOf(empty) }
 }
 
-/** Services de jeu en streaming, ouverts dans leur application si elle est installée. */
+/**
+ * Services de jeu en streaming (liste et applications reprises du Gaming Hub de ChatGPT) :
+ * ouverts dans leur application si elle est installée, sinon dans le navigateur intégré.
+ */
 internal val cloudGamingItems = listOf(
-    HubItem(
+    cloudItem(
         key = "cloud:xbox",
         title = "Xbox Cloud Gaming",
-        kicker = "Cloud gaming",
-        description = "Des centaines de jeux en streaming avec une manette.",
-        icon = ClairineIcon.Gaming,
-        actionLabel = "Jouer",
-        action = HubAction.OpenService("https://www.xbox.com/play"),
+        description = "Des centaines de jeux en streaming avec une manette. Compte Game Pass requis.",
+        url = "https://www.xbox.com/play",
+        packages = listOf("com.microsoft.xboxcloudgaming", "com.gamepass"),
     ),
-    HubItem(
+    cloudItem(
         key = "cloud:geforcenow",
         title = "GeForce NOW",
-        kicker = "Cloud gaming",
         description = "Tes jeux PC en streaming, depuis l'application ou le navigateur.",
-        icon = ClairineIcon.Gaming,
-        actionLabel = "Jouer",
-        action = HubAction.OpenService("https://play.geforcenow.com/", listOf("com.nvidia.geforcenow")),
+        url = "https://play.geforcenow.com/",
+        packages = listOf("com.nvidia.geforcenow"),
     ),
-    HubItem(
+    cloudItem(
         key = "cloud:luna",
         title = "Amazon Luna",
-        kicker = "Cloud gaming",
-        description = "Le cloud gaming d'Amazon.",
-        icon = ClairineIcon.Gaming,
-        actionLabel = "Jouer",
-        action = HubAction.OpenService("https://luna.amazon.com/"),
+        description = "Le cloud gaming d'Amazon, pensé pour la Fire TV.",
+        url = "https://luna.amazon.com/",
+        packages = listOf("com.amazon.luna"),
     ),
+    cloudItem(
+        key = "cloud:steamlink",
+        title = "Steam Link",
+        description = "Joue aux jeux de ton PC sur la TV, en réseau local. Application Steam Link requise.",
+        url = null,
+        packages = listOf("com.valvesoftware.steamlink"),
+    ),
+)
+
+private fun cloudItem(key: String, title: String, description: String, url: String?, packages: List<String>) = HubItem(
+    key = key,
+    title = title,
+    kicker = if (url != null) "Cloud gaming" else "Streaming local",
+    description = description,
+    icon = ClairineIcon.Gaming,
+    actionLabel = "Jouer",
+    action = HubAction.OpenService(title, url, packages),
 )
 
 /** Gaming Hub : jeux installés (s'il y en a), puis le cloud gaming. */
@@ -211,15 +233,26 @@ fun appGroups(apps: List<HubApp>?): List<HubGroup> {
     }.ifEmpty { listOf(HubGroup("apps:none", "Applications", emptyList(), "Aucune application à afficher.")) }
 }
 
-/** Paramètres de Clairine, et sources en échec s'il y en a. */
+/** Ce que les Paramètres affichent de l'appareil. */
+data class DeviceSummary(
+    val model: String,
+    val memoryMb: Long,
+    val lowMemory: Boolean,
+    val memoryPressure: Boolean,
+    val fireTv: Boolean,
+)
+
+/** Paramètres de Clairine : réglages, affichage (profils de ChatGPT) et sources en échec. */
 fun settingsGroups(
     settings: UiSettings,
     launcherEnabled: Boolean,
     failures: List<SourceFailure>,
     versionName: String,
     launcherAvailable: Boolean = true,
+    device: DeviceSummary? = null,
+    clairePreview: ClaireMood? = null,
 ): List<HubGroup> {
-    val items = listOfNotNull(
+    val main = listOfNotNull(
         HubItem(
             key = "settings:playlists",
             title = "Listes M3U",
@@ -227,16 +260,6 @@ fun settingsGroups(
             description = "Ajoute, active ou retire tes listes de chaînes.",
             icon = ClairineIcon.Live,
             action = HubAction.OpenPlaylists,
-        ),
-        HubItem(
-            key = "settings:motion",
-            title = "Animations",
-            kicker = "Affichage",
-            description = "Réduis les animations sur les TV peu puissantes ou pour plus de confort.",
-            detail = if (settings.reducedMotion) "Réduites" else "Complètes",
-            icon = ClairineIcon.Star,
-            actionLabel = "Changer",
-            action = HubAction.ToggleReducedMotion,
         ),
         // Fire TV : Amazon bloque les écrans d'accueil tiers, l'option n'est pas proposée.
         if (!launcherAvailable) null else HubItem(
@@ -253,7 +276,7 @@ fun settingsGroups(
             key = "settings:claire",
             title = "Claire",
             kicker = "Assistante",
-            description = "Parle-lui ou écris-lui : « mets une chaîne », « ouvre une application », « cherche un film ».",
+            description = "Écris-lui (ou parle-lui si la TV le permet) : « mets une chaîne », « ouvre une application », « cherche un film ».",
             icon = ClairineIcon.Claire,
             actionLabel = "Parler à Claire",
             action = HubAction.OpenClaire,
@@ -284,8 +307,69 @@ fun settingsGroups(
             actionLabel = "—",
         ),
     )
+    val display = buildList {
+        PerformanceMode.entries.forEach { mode ->
+            val active = settings.performance == mode
+            add(
+                HubItem(
+                    key = "display:${mode.name.lowercase()}",
+                    title = mode.label,
+                    kicker = "Profil d'affichage",
+                    description = mode.description,
+                    detail = if (active) "Profil actif" else null,
+                    badge = if (active) "ACTIF" else null,
+                    icon = ClairineIcon.Star,
+                    actionLabel = if (active) "Déjà actif" else "Choisir",
+                    action = HubAction.SetPerformance(mode),
+                ),
+            )
+        }
+        if (settings.performance == PerformanceMode.CUSTOM) {
+            add(
+                HubItem(
+                    key = "display:custom-motion",
+                    title = "Animations",
+                    kicker = "Profil Personnalisé",
+                    description = "Fond étoilé, sphère et orbite animés.",
+                    detail = if (settings.customMotion) "Activées" else "Désactivées",
+                    icon = ClairineIcon.Star,
+                    actionLabel = if (settings.customMotion) "Désactiver" else "Activer",
+                    action = HubAction.ToggleCustomMotion,
+                ),
+            )
+        }
+        add(
+            HubItem(
+                key = "display:claire-preview",
+                title = "États de Claire",
+                kicker = "Aperçu",
+                description = "Fais défiler les couleurs de Claire : repos, écoute, réflexion, conversation, succès, alerte, erreur, privé.",
+                detail = clairePreview?.let { "Aperçu : ${it.label}" },
+                icon = ClairineIcon.Claire,
+                actionLabel = "État suivant",
+                action = HubAction.PreviewClaire,
+            ),
+        )
+        if (device != null) {
+            val memory = if (device.memoryMb > 0) " · ${device.memoryMb} Mo de mémoire" else ""
+            add(
+                HubItem(
+                    key = "display:device",
+                    title = "Cet appareil",
+                    kicker = if (device.fireTv) "Fire TV" else "Android TV",
+                    description = "${device.model}$memory." +
+                        (if (device.lowMemory) " Mémoire limitée : décor allégé." else "") +
+                        (if (device.memoryPressure) " Mémoire saturée en ce moment." else ""),
+                    detail = "Profil ${settings.performance.label}",
+                    icon = ClairineIcon.Settings,
+                    actionLabel = "—",
+                ),
+            )
+        }
+    }
     return buildList {
-        add(HubGroup("settings:main", "Réglages", items))
+        add(HubGroup("settings:main", "Réglages", main))
+        add(HubGroup("settings:display", "Affichage", display))
         if (failures.isNotEmpty()) {
             add(
                 HubGroup(

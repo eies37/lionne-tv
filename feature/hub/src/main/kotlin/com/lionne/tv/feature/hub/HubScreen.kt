@@ -95,6 +95,7 @@ fun HubScreen(
     onOpenPlaylists: () -> Unit,
     launcherMode: Boolean,
     modifier: Modifier = Modifier,
+    onOpenWeb: (url: String, title: String) -> Unit = { _, _ -> },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -102,7 +103,7 @@ fun HubScreen(
     val systemAnimationsOff = remember(context) {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
-    val animated = !state.reducedMotion && !systemAnimationsOff
+    val animated = state.visual.animated && !systemAnimationsOff
     val appImages = remember(state.appImages) { state.appImages.mapValues { it.value.asImageBitmap() } }
 
     val orbitFocus = remember { FocusRequester() }
@@ -129,6 +130,10 @@ fun HubScreen(
                 onPlay(event.entry)
             }
             HubEvent.OpenPlaylists -> onOpenPlaylists()
+            is HubEvent.OpenWeb -> {
+                Log.d(TAG, "navigateur : ${event.url}")
+                onOpenWeb(event.url, event.title)
+            }
             else -> viewModel.runExternal(context, event)
         }
     }
@@ -185,7 +190,7 @@ fun HubScreen(
         val scale = min(maxWidth.value / STAGE_WIDTH, maxHeight.value / STAGE_HEIGHT)
         CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) {
             Box(Modifier.fillMaxSize()) {
-                SpaceBackground(Modifier.fillMaxSize(), animated = animated, lite = state.lowPower)
+                SpaceBackground(Modifier.fillMaxSize(), animated = animated, lite = state.visual.lite)
                 Column(Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 18.dp)) {
                     TopBar(state)
                     Row(
@@ -243,9 +248,9 @@ fun HubScreen(
                             focused = orbitFocused,
                             mood = when {
                                 state.claire.listening -> ClaireMood.Listening
-                                orbitFocused -> ClaireMood.Focused
-                                else -> ClaireMood.Idle
+                                else -> state.clairePreview ?: ClaireMood.Idle
                             },
+                            enhanced = state.visual.enhanced,
                             focusRequester = orbitFocus,
                             onFocusChanged = { focused ->
                                 orbitFocused = focused

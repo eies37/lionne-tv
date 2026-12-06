@@ -51,6 +51,7 @@ Application **native Kotlin** : Jetpack Compose for TV pour l'interface, Media3/
 app/                    Assemblage : branche les modules entre eux (AppContainer)
 │
 ├── feature/hub         Accueil Clairine V4 (orbite, espaces, Claire) — accueil par défaut
+├── feature/gamingbrowser Navigateur intégré du Gaming Hub (cloud gaming)
 ├── feature/home        Accueil classique en rangées (favoris / direct / VOD)
 ├── feature/player      Lecteur plein écran (zapping, reprise, bandeau)
 │

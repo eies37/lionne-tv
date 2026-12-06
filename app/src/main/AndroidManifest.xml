@@ -16,7 +16,7 @@
 
     <!--
         Applications visibles par Clairine (Android 11+) : celles qu'on peut lancer depuis la TV,
-        la reconnaissance vocale de Claire et l'application GeForce NOW du Gaming Hub.
+        la reconnaissance vocale de Claire et les applications de jeu du Gaming Hub.
     -->
     <queries>
         <intent>
@@ -31,6 +31,10 @@
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
         <package android:name="com.nvidia.geforcenow" />
+        <package android:name="com.microsoft.xboxcloudgaming" />
+        <package android:name="com.gamepass" />
+        <package android:name="com.amazon.luna" />
+        <package android:name="com.valvesoftware.steamlink" />
     </queries>
 
     <!-- usesCleartextTraffic : beaucoup de listes IPTV diffusent encore en http. -->

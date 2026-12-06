@@ -15,6 +15,10 @@ Chaque entrée indique l'auteur (Claude, ChatGPT ou eies37) et l'ID de tâche.
 - Composants réutilisables dans `core/designsystem` : `SpaceBackground`, `ClaireOrb`, `HoloPanel` / `holoGlass`, `HexagonShape`, `HexRailButton`, `HexMediaTile`, `ClairineClickable`, pictogrammes `ClairineIcon`, palette `ClairineColors` et marque `BrandConfig.Clairine`. (Claude, T-018)
 - Préférences d'interface (`UiPreferences`) : animations réduites, retour à l'accueil classique (et retour à la V4 depuis son onglet Display). Les animations sont aussi coupées quand Android les désactive. (Claude, T-018)
 - **Fire TV Stick** (cible principale) : Claire s'ouvre avec la touche Menu (≡), saisie au clavier quand la dictée n'existe pas (micro réservé à Alexa), mode lanceur masqué (bloqué par Amazon), fond allégé sur les appareils à faible mémoire. (Claude, T-018)
+- Navigateur intégré du Gaming Hub (module `feature/gamingbrowser`) : services de cloud gaming sans application sur la TV, mode curseur, plein écran, navigateur externe. Steam Link ajouté. Repris de la préversion de ChatGPT. (Claude, T-022)
+- Profils d'affichage dans Paramètres → Affichage : Ultra léger, Équilibré, Ultra graphique, Intelligent (coupe les animations quand la mémoire sature, contrôlée toutes les 5 s), Personnalisé ; modèle et mémoire de l'appareil. Remplace le réglage « Animations ». Repris de la préversion de ChatGPT. (Claude, T-023)
+- Huit états colorés de Claire (repos, écoute, réflexion, conversation, succès, alerte, erreur, privé) avec transition de 400 ms, utilisés par Claire selon sa réponse et visibles dans Paramètres → Affichage → États de Claire. Repris de la préversion de ChatGPT. (Claude, T-024)
+- Icône et bannière sphériques Clairine de ChatGPT ; l'APK debug est signé comme la release quand la clé existe. (Claude, T-025)
 - CI sur les branches `clairine-*`, test sur émulateur au format TV 1080p qui parcourt tous les espaces et Claire, captures d'écran dans le journal. (Claude, T-018)
 
 ### Modifié

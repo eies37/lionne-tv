@@ -16,6 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lionne.tv.core.designsystem.BrandConfig
 import com.lionne.tv.core.designsystem.LionneTheme
+import com.lionne.tv.feature.gamingbrowser.GamingBrowserScreen
 import com.lionne.tv.feature.home.HomeScreen
 import com.lionne.tv.feature.home.HomeViewModel
 import com.lionne.tv.feature.hub.HubScreen
@@ -59,6 +60,8 @@ class MainActivity : ComponentActivity() {
 private fun LionneNavigation(container: AppContainer, launcherMode: Boolean, homePresses: Int) {
     var playingId by rememberSaveable { mutableStateOf<String?>(null) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var webUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    var webTitle by rememberSaveable { mutableStateOf("") }
     val ui by container.uiPreferences.settings.collectAsStateWithLifecycle()
     val snapshot by container.catalog.snapshot.collectAsStateWithLifecycle()
 
@@ -89,7 +92,14 @@ private fun LionneNavigation(container: AppContainer, launcherMode: Boolean, hom
         if (homePresses > 0) {
             playingId = null
             settingsOpen = false
+            webUrl = null
         }
+    }
+
+    val openUrl = webUrl
+    if (openUrl != null) {
+        GamingBrowserScreen(url = openUrl, title = webTitle, onClose = { webUrl = null })
+        return
     }
 
     BackHandler(enabled = settingsOpen) { settingsOpen = false }
@@ -114,6 +124,10 @@ private fun LionneNavigation(container: AppContainer, launcherMode: Boolean, hom
                 onPlay = { playingId = it.id },
                 onOpenPlaylists = { settingsOpen = true },
                 launcherMode = launcherMode,
+                onOpenWeb = { url, title ->
+                    webTitle = title
+                    webUrl = url
+                },
             )
         } else if (homeViewModel != null) {
             HomeScreen(

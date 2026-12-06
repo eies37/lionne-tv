@@ -162,6 +162,24 @@ dump_ui home-final.xml
 expect home-final.xml "Clairine TV" "Retour des Paramètres"
 expect home-final.xml "Réglages" "Retour des Paramètres"
 
+# 7 bis. Affichage (▼) : profils de performances, choix d'un profil puis retour à « Intelligent »
+key KEYCODE_DPAD_DOWN 2
+dump_ui display.xml
+expect display.xml "Affichage" "Profils d'affichage"
+expect display.xml "Ultra léger" "Profils d'affichage"
+expect display.xml "Intelligent" "Profils d'affichage"
+shot 10-affichage
+key KEYCODE_DPAD_CENTER 1
+dump_ui display-set.xml
+expect display-set.xml "affichage : Ultra léger" "Choix du profil"
+key KEYCODE_DPAD_RIGHT 1
+key KEYCODE_DPAD_RIGHT 1
+key KEYCODE_DPAD_RIGHT 1
+key KEYCODE_DPAD_CENTER 1
+dump_ui display-smart.xml
+expect display-smart.xml "affichage : Intelligent" "Retour au profil Intelligent"
+key KEYCODE_DPAD_UP 1
+
 # 8. Applications installées (menu → ▲)
 key KEYCODE_BACK 1
 key KEYCODE_DPAD_UP 3
@@ -180,7 +198,20 @@ dump_ui gaming.xml
 expect gaming.xml "Gaming Hub" "Gaming Hub"
 expect gaming.xml "Cloud gaming" "Gaming Hub"
 expect gaming.xml "GeForce NOW" "Gaming Hub"
+expect gaming.xml "Steam Link" "Gaming Hub"
 shot 07-gaming
+
+# 9 bis. Cloud gaming dans le navigateur intégré (Xbox Cloud Gaming n'est pas installé sur l'émulateur)
+key KEYCODE_DPAD_RIGHT 1
+key KEYCODE_DPAD_CENTER 4
+dump_ui browser.xml
+expect browser.xml "Curseur" "Navigateur intégré"
+expect browser.xml "Plein écran" "Navigateur intégré"
+expect browser.xml "Xbox Cloud Gaming" "Navigateur intégré"
+shot 11-navigateur
+key KEYCODE_BACK 2
+dump_ui browser-back.xml
+expect browser-back.xml "Cloud gaming" "Retour au Gaming Hub"
 
 # 10. Claire : touche Menu (≡) comme sur la télécommande Fire TV, demande écrite « mets tears »
 key KEYCODE_MENU 3
