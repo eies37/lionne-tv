@@ -1,6 +1,11 @@
 package com.lionne.tv.feature.home
 
 import android.content.Intent
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import kotlin.random.Random
 import android.net.Uri
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
@@ -61,6 +66,7 @@ fun HomeScreen(
             .fillMaxSize()
             .background(Brush.linearGradient(listOf(Color(0xFF080D29), Color(0xFF123B61), Color(0xFF25154D), Color(0xFF071A32)))),
     ) {
+        SpaceBackdrop(Modifier.fillMaxSize())
         when (val current = state) {
             HomeUiState.Loading -> Text(
                 text = "Chargement des chaînes…",
@@ -93,6 +99,9 @@ private fun HomeContent(
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
             .onFailure { launchError = "Aucune application compatible installée." }
     }
+    val featured = state.rows.flatMap { row -> row.items.map { it.entry } }
+        .distinctBy { it.id }.sortedBy { it.type == ContentType.LIVE }.take(8)
+    var featuredIndex by remember { mutableStateOf(0) }
     var focusedEntry by remember { mutableStateOf<MediaEntry?>(null) }
     val focusTarget = remember { FocusRequester() }
     var targetFocused by remember { mutableStateOf(false) }
@@ -130,7 +139,7 @@ private fun HomeContent(
         }
         if (section == "Media") {
         if (targetId != null) {
-            val preview = focusedEntry ?: state.rows.first { it.key == targetRowKey }
+            val preview = focusedEntry ?: featured.getOrNull(featuredIndex) ?: state.rows.first { it.key == targetRowKey }
                 .items.first { it.entry.id == targetId }.entry
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
@@ -154,6 +163,23 @@ private fun HomeContent(
                     viewModel.rememberPosition(preview.id, listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
                     onPlay(preview)
                 }) }
+            }
+            if (featured.size > 1) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Button(onClick = {
+                        featuredIndex = (featuredIndex + featured.size - 1) % featured.size
+                        focusedEntry = featured[featuredIndex]
+                    }) { Text("‹") }
+                    Text("À la une  ${featuredIndex + 1} / ${featured.size}", modifier = Modifier.padding(horizontal = 16.dp), color = Color(0xFF8DEEFF))
+                    Button(onClick = {
+                        featuredIndex = (featuredIndex + 1) % featured.size
+                        focusedEntry = featured[featuredIndex]
+                    }) { Text("›") }
+                }
             }
         }
         CatalogRows(state, listState, targetId, targetRowKey, focusTarget, viewModel, onPlay) { entry, isTarget ->
@@ -329,6 +355,30 @@ private fun FailuresBanner(failures: List<SourceFailure>) {
             Text(
                 text = "${failure.sourceName} : ${failure.message}",
                 style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SpaceBackdrop(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        drawRect(Brush.radialGradient(listOf(Color(0x88405BB8), Color.Transparent), center = Offset(w * .77f, h * .22f), radius = w * .55f))
+        drawRect(Brush.radialGradient(listOf(Color(0x775D24A9), Color.Transparent), center = Offset(w * .12f, h * .7f), radius = w * .45f))
+        val random = Random(42)
+        repeat(220) {
+            val x = random.nextFloat() * w
+            val y = random.nextFloat() * h
+            drawCircle(Color(0xFFBDEAFF).copy(alpha = .15f + random.nextFloat() * .55f), radius = .6f + random.nextFloat() * 1.5f, center = Offset(x, y))
+        }
+        repeat(3) { i ->
+            drawOval(
+                color = Color(0xFF65DFFF).copy(alpha = .09f),
+                topLeft = Offset(w * .35f - i * 18f, h * .15f - i * 12f),
+                size = Size(w * .9f + i * 36f, h * .65f + i * 24f),
+                style = Stroke(width = 1.2f),
             )
         }
     }
