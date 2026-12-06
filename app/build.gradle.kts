@@ -14,8 +14,8 @@ android {
         applicationId = "com.lionne.tv"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 40
+        versionName = "4.0.0"
     }
 
     // Signature release : activée seulement si la clé est fournie (secrets GitHub ou variables locales).
@@ -74,6 +74,7 @@ dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:storage"))
     implementation(project(":core:designsystem"))
+    implementation(project(":core:apps"))
 
     // Sources de contenu : retirer une ligne ici (et dans AppContainer) suffit à désactiver un format.
     implementation(project(":source:jsoncatalog"))
@@ -84,6 +85,7 @@ dependencies {
     implementation(project(":feature:home"))
     implementation(project(":feature:player"))
     implementation(project(":feature:settings"))
+    implementation(project(":feature:hub"))
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

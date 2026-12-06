@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Test de fumée : installe l'APK sur l'émulateur, vérifie l'accueil, lance une chaîne,
-# zappe, revient à l'accueil et cherche les plantages dans logcat.
+# Test de fumée de Clairine TV V4 : installe l'APK sur l'émulateur et pilote l'interface
+# à la télécommande (touches D-pad) : accueil, direct, zapping, orbite, VOD, Paramètres,
+# Applications, Gaming Hub et Claire. Cherche enfin les plantages dans logcat.
 set -u
 
 APK=app/build/outputs/apk/debug/app-debug.apk
@@ -11,6 +12,8 @@ fail=0
 ok()   { echo "✅ $*"; }
 ko()   { echo "❌ $*"; fail=1; }
 info() { echo "ℹ️  $*"; }
+
+key()  { adb shell input keyevent "$1"; sleep "${2:-1}"; }
 
 dump_ui() { # $1 = nom du fichier
   adb shell rm -f /sdcard/ui.xml
@@ -30,10 +33,12 @@ expect() { # $1 = fichier, $2 = texte attendu, $3 = étape
     ok "$3 : « $2 » affiché"
   else
     ko "$3 : « $2 » absent. Textes à l'écran :"
-    grep -o 'text="[^"]\+"' "$OUT/$1" | sort -u | head -20 | sed 's/^/      /'
-    echo "      --- début du fichier $1 ---"
-    head -c 4000 "$OUT/$1" | sed 's/></>\n</g' | grep -o '\(class\|text\|resource-id\|content-desc\)="[^"]*"' | head -40 | sed 's/^/      /'
+    grep -o 'text="[^"]\+"' "$OUT/$1" | sort -u | head -30 | sed 's/^/      /'
   fi
+}
+
+shot() { # $1 = nom de la capture
+  adb shell screencap -p "/sdcard/$1.png" && adb pull "/sdcard/$1.png" "$OUT/$1.png" >/dev/null
 }
 
 # 0. Disponibilité des flux de démonstration (externes : simple avertissement)
@@ -46,119 +51,150 @@ done
 adb install -r "$APK" || { ko "installation de l'APK"; exit 1; }
 adb logcat -c
 
-# 1. Démarrage et accueil
+# 1. Démarrage : accueil V4, orbite de la TV en direct
 adb shell am start -W -n com.lionne.tv/.MainActivity
 sleep 15
 dump_ui home.xml
 expect home.xml "Clairine TV" "Accueil"
-expect home.xml "En direct · Tests" "Accueil"
-expect home.xml "Direct de test HLS" "Accueil"
-adb shell screencap -p /sdcard/home.png && adb pull /sdcard/home.png "$OUT/home.png" >/dev/null
+expect home.xml "TV en direct" "Accueil (espace)"
+expect home.xml "En direct · Tests" "Accueil (catégorie)"
+expect home.xml "Direct de test HLS" "Accueil (orbite)"
+shot 01-accueil
 
-# 2. OK sur la première vignette (focus initial) : lecture du direct
-adb shell input keyevent KEYCODE_DPAD_CENTER
-sleep 2
+# 2. OK sur la carte de devant : lecture du direct
+key KEYCODE_DPAD_CENTER 2
 dump_ui player.xml
 expect player.xml "EN DIRECT" "Lecteur"
 expect player.xml "Direct de test HLS" "Lecteur"
 
 # 3. Zapping vers la chaîne suivante
-adb shell input keyevent KEYCODE_DPAD_UP
-sleep 2
+key KEYCODE_DPAD_UP 2
 dump_ui zap.xml
 expect zap.xml "Direct de test Unified" "Zapping"
 
 # 4. Laisser la lecture tourner, puis chercher une erreur de lecture
 sleep 20
 dump_ui playing.xml
-adb shell screencap -p /sdcard/player.png && adb pull /sdcard/player.png "$OUT/player.png" >/dev/null
+shot 02-lecteur
 if grep -qF "Lecture impossible" "$OUT/playing.xml"; then
   info "Lecture : erreur affichée (flux de test externe injoignable depuis la CI ?)"
 else
   ok "Lecture : aucune erreur affichée après 20 s"
 fi
 
-# 5. Retour à l'accueil
-adb shell input keyevent KEYCODE_BACK
-sleep 3
+# 5. Retour à l'accueil, puis rotation de l'orbite (▶) et lecture de la carte suivante
+key KEYCODE_BACK 3
 dump_ui back.xml
 expect back.xml "Direct de test HLS" "Retour à l'accueil"
+key KEYCODE_DPAD_RIGHT 2
+shot 03-orbite
+key KEYCODE_DPAD_CENTER 2
+dump_ui orbit-play.xml
+expect orbit-play.xml "Direct de test Unified" "Orbite (▶ puis OK)"
+key KEYCODE_BACK 3
 
-# 6. Rangée suivante (vidéo à la demande), puis lecture d'un film
-adb shell input keyevent KEYCODE_DPAD_DOWN
-sleep 2
-dump_ui vod-row.xml
-expect vod-row.xml "Big Buck Bunny" "Rangée VOD"
-adb shell input keyevent KEYCODE_DPAD_CENTER
-sleep 2
+# 6. Menu (Retour) → Vidéo à la demande (▼) → orbite (▶) → lecture d'un film
+key KEYCODE_BACK 1
+key KEYCODE_DPAD_DOWN 2
+key KEYCODE_DPAD_RIGHT 2
+dump_ui vod-hub.xml
+expect vod-hub.xml "Vidéo à la demande" "Espace VOD"
+expect vod-hub.xml "À la demande · Films libres" "Espace VOD (catégorie)"
+expect vod-hub.xml "Big Buck Bunny" "Espace VOD (orbite)"
+shot 04-vod
+key KEYCODE_DPAD_CENTER 2
 dump_ui vod.xml
 expect vod.xml "Big Buck Bunny" "Lecture VOD"
 expect vod.xml "Films libres" "Lecture VOD"
 expect vod.xml " / " "Lecture VOD (position)"
 sleep 15
 dump_ui vod-playing.xml
-adb shell screencap -p /sdcard/vod.png && adb pull /sdcard/vod.png "$OUT/vod.png" >/dev/null
 if grep -qF "Lecture impossible" "$OUT/vod-playing.xml"; then
   info "Lecture VOD : erreur affichée (flux de test externe injoignable depuis la CI ?)"
 else
   ok "Lecture VOD : aucune erreur affichée après 15 s"
 fi
-adb shell input keyevent KEYCODE_DPAD_CENTER
-sleep 2
+key KEYCODE_DPAD_CENTER 2
 dump_ui vod-pause.xml
 expect vod-pause.xml "En pause" "Pause VOD"
-adb shell input keyevent KEYCODE_BACK
-sleep 3
+key KEYCODE_BACK 3
 
-# 7. Paramètres : cibler le bouton réel de la nouvelle barre.
-dump_ui focus-header.xml
-expect focus-header.xml "Settings" "Navigation"
-bounds=$(python3 - "$OUT/focus-header.xml" <<'PY'
-import sys, re, xml.etree.ElementTree as ET
-for node in ET.parse(sys.argv[1]).iter("node"):
-    if node.get("text") == "Settings":
-        x1,y1,x2,y2 = map(int,re.findall(r"\d+",node.get("bounds","")))
-        print((x1+x2)//2,(y1+y2)//2)
-        break
-PY
-)
-if [ -n "$bounds" ]; then
-  adb shell input tap $bounds
-else
-  ko "Bouton Settings introuvable"
-fi
-sleep 2
+# 7. Paramètres : menu → ▼ ▼ ▼ (Gaming, Applications, Paramètres) → orbite → Listes M3U
+key KEYCODE_BACK 1
+key KEYCODE_DPAD_DOWN 1
+key KEYCODE_DPAD_DOWN 1
+key KEYCODE_DPAD_DOWN 2
+dump_ui settings-hub.xml
+expect settings-hub.xml "Réglages" "Espace Paramètres"
+expect settings-hub.xml "Listes M3U" "Espace Paramètres"
+shot 05-parametres
+key KEYCODE_DPAD_RIGHT 1
+key KEYCODE_DPAD_CENTER 2
 dump_ui settings.xml
-expect settings.xml "Listes M3U" "Paramètres"
-expect settings.xml "Ajouter une liste" "Paramètres"
-adb shell input keyevent KEYCODE_DPAD_RIGHT
-sleep 1
-adb shell input keyevent KEYCODE_DPAD_CENTER
-sleep 2
+expect settings.xml "Listes M3U" "Paramètres M3U"
+expect settings.xml "Ajouter une liste" "Paramètres M3U"
+key KEYCODE_DPAD_RIGHT 1
+key KEYCODE_DPAD_CENTER 2
 dump_ui settings-add.xml
-expect settings-add.xml "Adresse de la liste M3U" "Paramètres (ajout)"
-adb shell input keyevent KEYCODE_BACK
-sleep 1
-adb shell input keyevent KEYCODE_BACK
-sleep 1
+expect settings-add.xml "Adresse de la liste M3U" "Paramètres M3U (ajout)"
+key KEYCODE_BACK 1
+key KEYCODE_BACK 2
 dump_ui settings-close.xml
-if grep -qF "Listes M3U" "$OUT/settings-close.xml"; then
-  adb shell input keyevent KEYCODE_BACK
-  sleep 2
+if grep -qF "Ajouter une liste" "$OUT/settings-close.xml"; then
+  key KEYCODE_BACK 2
 fi
 dump_ui home-final.xml
-expect home-final.xml "Direct de test HLS" "Retour des Paramètres"
+expect home-final.xml "Clairine TV" "Retour des Paramètres"
+expect home-final.xml "Réglages" "Retour des Paramètres"
 
-# 8. Plantages et erreurs du lecteur
+# 8. Applications installées (menu → ▲)
+key KEYCODE_BACK 1
+key KEYCODE_DPAD_UP 3
+dump_ui apps.xml
+expect apps.xml "Applications" "Espace Applications"
+if grep -qE "Applications TV|Autres applications" "$OUT/apps.xml"; then
+  ok "Espace Applications : applications installées listées"
+else
+  ko "Espace Applications : aucune application listée"
+fi
+shot 06-applications
+
+# 9. Gaming Hub (▲)
+key KEYCODE_DPAD_UP 2
+dump_ui gaming.xml
+expect gaming.xml "Gaming Hub" "Gaming Hub"
+expect gaming.xml "Cloud gaming" "Gaming Hub"
+expect gaming.xml "GeForce NOW" "Gaming Hub"
+shot 07-gaming
+
+# 10. Claire : bouton du menu (▼ ▼ ▼), demande écrite « mets tears », lecture du film
+key KEYCODE_DPAD_DOWN 1
+key KEYCODE_DPAD_DOWN 1
+key KEYCODE_DPAD_DOWN 1
+key KEYCODE_DPAD_CENTER 3
+dump_ui claire.xml
+expect claire.xml "Bonjour, je suis Claire" "Claire"
+expect claire.xml "Mets Big Buck Bunny" "Claire (suggestions)"
+shot 08-claire
+adb shell input text "mets%stears"
+sleep 1
+key KEYCODE_ENTER 3
+dump_ui claire-play.xml
+expect claire-play.xml "Tears of Steel" "Claire (« mets tears » lance le film)"
+shot 09-claire-lecture
+key KEYCODE_BACK 3
+dump_ui claire-back.xml
+expect claire-back.xml "Clairine TV" "Retour après Claire"
+
+# 11. Plantages et erreurs du lecteur
 adb logcat -d > "$OUT/logcat.txt"
 if grep -E "FATAL EXCEPTION|has died|ANR in com.lionne.tv" "$OUT/logcat.txt"; then
   ko "Plantage détecté dans logcat"
+  grep -A 30 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -60
 else
   ok "Aucun plantage dans logcat"
 fi
 echo "--- Erreurs du lecteur (logcat) ---"
 grep -E "ExoPlayerImplInternal|PlaybackException" "$OUT/logcat.txt" | head -20 || true
-echo "--- Lecteur : formats décodés (logcat) ---"
-grep -E "MediaCodec|codec" "$OUT/logcat.txt" | grep -i "com.lionne\|exo\|c2\." | head -5 || true
 
 exit $fail

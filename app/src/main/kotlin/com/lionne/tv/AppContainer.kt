@@ -12,6 +12,10 @@ import com.lionne.tv.core.data.SourceDescriptor
 import com.lionne.tv.core.data.SourceRegistry
 import com.lionne.tv.core.data.SourcesConfig
 import com.lionne.tv.core.data.TextLoader
+import com.lionne.tv.core.data.UiPreferences
+import com.lionne.tv.core.apps.AppsRepository
+import com.lionne.tv.core.apps.HomeLauncherToggle
+import com.lionne.tv.core.storage.PreferencesUiPreferences
 import com.lionne.tv.core.storage.PreferencesFavoritesStore
 import com.lionne.tv.core.storage.PreferencesUserPlaylistStore
 import com.lionne.tv.core.storage.PreferencesPlaybackPositionStore
@@ -49,6 +53,21 @@ class AppContainer(context: Context) {
     val positions: PlaybackPositionStore = PreferencesPlaybackPositionStore(appContext)
 
     val userPlaylists = PreferencesUserPlaylistStore(appContext)
+
+    /** Préférences d'interface (animations, accueil classique ou V4). */
+    val uiPreferences: UiPreferences = PreferencesUiPreferences(appContext)
+
+    /** Applications installées sur la TV (module Applications et Gaming Hub). */
+    val apps = AppsRepository(appContext)
+
+    /** Mode lanceur : alias d'activité déclaré dans le manifeste, désactivé par défaut. */
+    val launcherToggle = HomeLauncherToggle(appContext, "com.lionne.tv.ClairineHome")
+
+    val versionName: String by lazy {
+        @Suppress("DEPRECATION") // getPackageInfo(String, PackageInfoFlags) n'existe qu'à partir d'Android 13.
+        runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName }
+            .getOrNull() ?: "?"
+    }
 
     /** Formats de guide des programmes installés. */
     private val guideRegistry = GuideRegistry(

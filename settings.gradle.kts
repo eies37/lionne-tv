@@ -24,7 +24,9 @@ include(":core:model")        // Kotlin pur : entités et contrat ContentSource
 include(":core:data")         // Kotlin pur : registre de sources, catalogue, zapping, reprise
 include(":core:storage")      // Android : favoris et positions de lecture
 include(":core:playback")     // Android : lecteur Media3 (HLS, DASH, MP4)
-include(":core:designsystem") // Android : thème, marque, composants TV
+include(":core:designsystem") // Android : thème, marque, composants TV (dont Clairine V4)
+include(":core:apps")         // Android : applications installées, jeux, manettes, mode lanceur
+include(":core:assistant")    // Kotlin pur : Claire, l'assistante (compréhension des demandes)
 
 // Sources de contenu interchangeables : un module par format.
 include(":source:jsoncatalog") // catalogue JSON (direct + VOD)
@@ -35,3 +37,4 @@ include(":source:xmltv")       // guide des programmes XMLTV
 include(":feature:home")
 include(":feature:player")
 include(":feature:settings")
+include(":feature:hub")       // interface Clairine V4

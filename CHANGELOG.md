@@ -8,6 +8,18 @@ Chaque entrée indique l'auteur (Claude, ChatGPT ou eies37) et l'ID de tâche.
 ## [Non publié]
 
 ### Ajouté
+- **Interface Clairine V4** (module `feature/hub`), accueil par défaut : fond spatial animé, sphère centrale de Claire en 3D, panneaux holographiques et cartes hexagonales en orbite. Pilotage complet à la télécommande : ◀ ▶ font tourner l'orbite, ▲ ▼ changent de catégorie, OK lance, appui long sur OK ajoute aux favoris, Retour ouvre le menu. Espaces : TV en direct, Vidéo à la demande, Gaming Hub, Applications, Paramètres. Lecture par le lecteur Media3 existant. (Claude, T-018)
+- **Claire, l'assistante** (module `core/assistant`, Kotlin pur et testé) : demandes écrites ou dictées (reconnaissance vocale Android), par exemple « mets Big Buck Bunny », « ouvre YouTube », « cherche tests », « montre-moi les films ». Touche Recherche de la télécommande ou bouton Claire du menu. (Claude, T-019)
+- Applications installées et Gaming Hub (module `core/apps`) : applications TV et autres, jeux installés, détection de la manette, cloud gaming (Xbox Cloud Gaming, GeForce NOW, Amazon Luna). (Claude, T-020)
+- Mode lanceur optionnel (Paramètres → Lanceur par défaut) : Clairine TV peut devenir l'écran d'accueil de la TV ; Retour ne quitte alors jamais l'application. Désactivé par défaut. (Claude, T-021)
+- Composants réutilisables dans `core/designsystem` : `SpaceBackground`, `ClaireOrb`, `HoloPanel` / `holoGlass`, `HexagonShape`, `HexRailButton`, `HexMediaTile`, `ClairineClickable`, pictogrammes `ClairineIcon`, palette `ClairineColors` et marque `BrandConfig.Clairine`. (Claude, T-018)
+- Préférences d'interface (`UiPreferences`) : animations réduites, retour à l'accueil classique (et retour à la V4 depuis son onglet Display). Les animations sont aussi coupées quand Android les désactive. (Claude, T-018)
+- CI sur les branches `clairine-*`, test sur émulateur au format TV 1080p qui parcourt tous les espaces et Claire, captures d'écran dans le journal. (Claude, T-018)
+
+### Modifié
+- Nom affiché : Clairine TV, version 4.0.0. (Claude, T-018)
+
+### Ajouté (avant la V4)
 - Signature release optionnelle (secrets GitHub) et publication de l'APK signé avec l'APK de test. Procédure dans le README. (Claude, T-013)
 - Lint Android de tous les modules dans la CI ; le test sur émulateur couvre aussi les Paramètres. (Claude, T-014)
 - Guide des programmes XMLTV (module `source/xmltv`, section `guides` de `sources.json`, fichiers `.xml.gz` acceptés) : émission en cours sur les vignettes, « Maintenant » et « Ensuite » dans le bandeau du direct. Chaînes reliées par `tvg-id` (M3U) ou `epgId` (JSON). Les guides annoncés par les listes M3U (`url-tvg`, `x-tvg-url`) sont chargés automatiquement, y compris pour les listes ajoutées dans les Paramètres. (Claude, T-011)

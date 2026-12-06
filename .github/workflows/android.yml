@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [main, "claude/**", "chatgpt/**"]
+    branches: [main, "claude/**", "chatgpt/**", "clairine-**"]
   pull_request:
   workflow_dispatch:
 

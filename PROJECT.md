@@ -48,14 +48,17 @@ Application **native Kotlin** : Jetpack Compose for TV pour l'interface, Media3/
 ```
 app/                    Assemblage : branche les modules entre eux (AppContainer)
 │
-├── feature/home        Écran d'accueil (rangées favoris / direct / VOD)
+├── feature/hub         Accueil Clairine V4 (orbite, espaces, Claire) — accueil par défaut
+├── feature/home        Accueil classique en rangées (favoris / direct / VOD)
 ├── feature/player      Lecteur plein écran (zapping, reprise, bandeau)
 │
 ├── source/jsoncatalog  Source « json » : catalogue Lionne TV
 ├── source/m3u          Source « m3u » : listes IPTV
 ├── source/xmltv        Guide « xmltv » : programmes en cours et suivants
 │
-├── core/designsystem   Thème, marque (BrandConfig), composants TV
+├── core/designsystem   Thème, marque (BrandConfig), composants TV et Clairine V4
+├── core/apps           Applications installées, jeux, manettes, mode lanceur
+├── core/assistant      Kotlin pur : Claire, compréhension des demandes
 ├── core/playback       LionnePlayer : seule porte d'entrée vers Media3
 ├── core/storage        Favoris et positions (préférences Android)
 ├── core/data           Kotlin pur : registre de sources, catalogue, zapping, reprise
@@ -133,6 +136,7 @@ lionne-tv/
 | D-002 | 2026-11-24 | Plateforme : Android TV / Google TV, application native Kotlin (Compose for TV + Media3) | eies37 |
 | D-003 | 2026-11-24 | Contenu v1 : direct, vidéo à la demande et listes M3U. Architecture modulaire (modules Gradle, sources déclarées dans `sources.json`) | eies37 |
 | D-004 | 2026-11-24 | Pas de backend en v1 : sources configurables, stockage local. À revoir avec Q3 | Claude (provisoire, en attente d'eies37) |
+| D-005 | 2026-12-06 | Clairine TV V4 : interface spatiale (`feature/hub`) par défaut, accueil classique conservé dans les Paramètres. Claire fonctionne hors ligne (pas de service d'IA externe). Mode lanceur optionnel | eies37 (demande), Claude (mise en œuvre, à valider) |
 
 ## 8. Questions ouvertes
 

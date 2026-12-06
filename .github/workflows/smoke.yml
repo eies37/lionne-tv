@@ -2,7 +2,7 @@ name: Test sur émulateur
 
 on:
   push:
-    branches: [main, "claude/**", "chatgpt/**"]
+    branches: [main, "claude/**", "chatgpt/**", "clairine-**"]
   pull_request:
   workflow_dispatch:
 
@@ -38,9 +38,24 @@ jobs:
         with:
           api-level: 30
           arch: x86_64
+          profile: tv_1080p
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash .github/scripts/smoke-test.sh
+
+      # Les captures sont aussi écrites dans le journal (JPEG en base64), pour pouvoir
+      # relire l'interface sans télécharger l'artefact.
+      - name: Captures dans le journal
+        if: always()
+        run: |
+          for f in smoke-output/*.png; do
+            [ -f "$f" ] || continue
+            convert "$f" -resize 960x -quality 70 "${f%.png}.jpg" || continue
+            echo "=== CAPTURE $(basename "${f%.png}") ==="
+            base64 -w 0 "${f%.png}.jpg"
+            echo
+            echo "=== FIN ==="
+          done
 
       - name: Captures et journaux
         if: always()

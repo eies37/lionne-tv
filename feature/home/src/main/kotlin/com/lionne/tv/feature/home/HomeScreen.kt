@@ -65,6 +65,7 @@ fun HomeScreen(
     onPlay: (MediaEntry) -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    onModernUi: (() -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     Box(
@@ -84,6 +85,7 @@ fun HomeScreen(
                 viewModel = viewModel,
                 onPlay = onPlay,
                 onSettings = onSettings,
+                onModernUi = onModernUi,
             )
         }
     }
@@ -95,6 +97,7 @@ private fun HomeContent(
     viewModel: HomeViewModel,
     onPlay: (MediaEntry) -> Unit,
     onSettings: () -> Unit,
+    onModernUi: (() -> Unit)?,
 ) {
     val brand = LocalBrand.current
     val orbTransition = rememberInfiniteTransition(label = "Claire")
@@ -227,7 +230,11 @@ private fun HomeContent(
                         Button(onClick = { openLink("https://play.google.com/store") }) { Text("Store") }
                         Button(onClick = { openLink("https://www.google.com/") }) { Text("Navigateur") }
                     }
-                    "Display" -> Button(onClick = onSettings) { Text("Ouvrir les paramètres") }
+                    "Display" -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(onClick = onSettings) { Text("Ouvrir les paramètres") }
+                        // Retour à l'interface Clairine V4 (quand l'accueil classique a été choisi).
+                        if (onModernUi != null) Button(onClick = onModernUi) { Text("Interface Clairine V4") }
+                    }
                 }
                 launchError?.let { Text(it, color = Color(0xFFFFB4AB)) }
             }

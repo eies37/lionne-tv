@@ -36,6 +36,18 @@ data class BrandConfig(
             onSurface = Color(0xFFFFF2E0),
             onSurfaceMuted = Color(0xFFC0B4C8),
         )
+
+        /** Palette « Clairine » V4 : cyan, bleu et violet sur fond spatial. */
+        val Clairine = BrandConfig(
+            appName = "Clairine TV",
+            primary = ClairineColors.Cyan,
+            onPrimary = Color(0xFF04121C),
+            accent = ClairineColors.CyanSoft,
+            background = ClairineColors.SpaceDeep,
+            surface = Color(0xFF12203F),
+            onSurface = ClairineColors.Text,
+            onSurfaceMuted = ClairineColors.TextMuted,
+        )
     }
 }
 
