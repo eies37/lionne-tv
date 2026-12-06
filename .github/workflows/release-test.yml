@@ -1,10 +1,19 @@
 name: APK de test publié
 
-# Publie un APK de test téléchargeable directement depuis la TV
-# quand on pousse une étiquette, par exemple : git tag v0.1.0-test1 && git push origin v0.1.0-test1
+# Publie un APK de test téléchargeable directement depuis la TV, au choix :
+# - en poussant une étiquette : git tag v0.1.0-test1 && git push origin v0.1.0-test1
+# - ou depuis GitHub (même sur téléphone) : Releases → nouvelle version, nouvelle étiquette v…,
+#   « pre-release » cochée → Publier. L'APK est alors ajouté à cette version.
 on:
   push:
     tags: ["v*"]
+  release:
+    types: [published]
+
+# Les deux déclencheurs peuvent partir ensemble pour une même étiquette : une seule publication à la fois.
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -48,7 +57,13 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk lionne-tv.apk
           files="lionne-tv.apk"
           [ -f lionne-tv-release.apk ] && files="$files lionne-tv-release.apk"
-          gh release create "$GITHUB_REF_NAME" $files \
-            --prerelease \
-            --title "Lionne TV $GITHUB_REF_NAME (test)" \
-            --notes "APK de test (debug, non signé pour le Play Store). Sur la TV, avec l'application Downloader : https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/lionne-tv.apk"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            # Version déjà créée (depuis GitHub, ou par l'autre déclencheur) : on y dépose l'APK.
+            gh release upload "$GITHUB_REF_NAME" $files --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" $files \
+              --prerelease \
+              --title "Clairine TV $GITHUB_REF_NAME (test)" \
+              --notes "APK de test (debug, non signé pour le Play Store). Sur la TV, avec l'application Downloader : https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/lionne-tv.apk"
+          fi
+          echo "Lien pour Downloader : https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/lionne-tv.apk" >> "$GITHUB_STEP_SUMMARY"
