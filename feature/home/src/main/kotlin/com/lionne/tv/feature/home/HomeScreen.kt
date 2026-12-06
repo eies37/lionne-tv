@@ -15,6 +15,10 @@ import kotlin.math.PI
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.rotate
+import android.os.SystemClock
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -325,23 +329,46 @@ private val CLAIRE_COLORS = listOf(0xFF3675FF, 0xFF00DFFF, 0xFFA855F7, 0xFFFFFFF
 /** Prévisualisation locale des états, sans simuler une connexion IA ou microphone. */
 @Composable
 private fun ClaireOrb(state: Int, animate: Boolean, enhanced: Boolean) {
-    val color = Color(CLAIRE_COLORS[state])
+    val target = Color(CLAIRE_COLORS[state])
+    var color by remember { mutableStateOf(target) }
     var phase by remember { mutableStateOf(0f) }
     LaunchedEffect(animate, state, enhanced) {
-        phase = 0f
-        while (animate && state != 7) {
-            delay(if (enhanced) 33L else 66L)
-            phase = (phase + 0.08f) % (2 * PI.toFloat())
+        if (!animate || state == 7) {
+            color = target
+            phase = 0f
+        } else {
+            val startColor = color
+            val start = SystemClock.elapsedRealtime()
+            val interval = if (enhanced) 33L else 66L
+            val period = when (state) {
+                1, 3 -> 2200f
+                2 -> 3000f
+                4, 5, 6 -> 2400f
+                else -> 5200f
+            }
+            while (true) {
+                val elapsed = SystemClock.elapsedRealtime() - start
+                color = lerp(startColor, target, (elapsed / 400f).coerceIn(0f, 1f))
+                phase = (elapsed % period.toLong()) / period * 2f * PI.toFloat()
+                delay(interval)
+            }
         }
     }
     Canvas(Modifier.size(44.dp)) {
         val radius = size.minDimension / 2f
-        val pulse = 0.72f + 0.06f * sin(phase)
-        drawCircle(brush = Brush.radialGradient(listOf(color.copy(alpha = 0.65f), Color.Transparent), center = center, radius = radius))
+        val wave = if (animate && state != 7) sin(phase) else 0f
+        val pulse = 0.72f + 0.045f * wave
+        drawCircle(
+            brush = Brush.radialGradient(listOf(color.copy(alpha = 0.55f + 0.10f * wave), Color.Transparent), center = center, radius = radius),
+        )
         drawCircle(color, radius * pulse, style = Stroke(width = 1.5.dp.toPx()))
-        drawCircle(color.copy(alpha = 0.5f), radius * 0.92f, style = Stroke(width = 1.dp.toPx()))
-        drawCircle(Color.White, radius * 0.24f)
-        if (enhanced) {
+        drawCircle(color.copy(alpha = 0.35f), radius * (0.90f + 0.025f * wave), style = Stroke(width = 1.dp.toPx()))
+        rotate(if (animate && state != 7) phase * 180f / PI.toFloat() else 0f) {
+            drawOval(color.copy(alpha = 0.7f), topLeft = Offset(center.x - radius * 0.72f, center.y - radius * 0.27f),
+                size = Size(radius * 1.44f, radius * 0.54f), style = Stroke(width = 1.dp.toPx()))
+        }
+        drawCircle(Color.White.copy(alpha = 0.85f), radius * (0.20f + 0.025f * wave))
+        if (enhanced && animate && state != 7) {
             repeat(6) { i ->
                 val angle = phase + i * PI.toFloat() / 3
                 drawCircle(color, 1.5.dp.toPx(), Offset(center.x + radius * 0.8f * kotlin.math.cos(angle), center.y + radius * 0.8f * sin(angle)))
