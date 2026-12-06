@@ -119,7 +119,7 @@ private fun HomeContent(
     val animate = when (modeIndex) {
         0 -> false
         1, 2 -> true
-        3 -> !lowMemory && !memoryPressure
+        3 -> !memoryPressure
         else -> customMotion
     }
     var focusedEntry by remember { mutableStateOf<MediaEntry?>(null) }
@@ -146,7 +146,7 @@ private fun HomeContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ClaireOrb(previewState, animate, modeIndex == 2 && !lowMemory)
+                ClaireOrb(previewState, animate, modeIndex == 2 && !lowMemory, modeIndex == 3 && lowMemory)
                 Column {
                     Text(brand.appName, style = MaterialTheme.typography.titleLarge, color = brand.primary)
                     Text(if (previewState == 0) "Claire · non connectée" else "Claire · aperçu visuel", style = MaterialTheme.typography.labelMedium, color = brand.onSurfaceMuted)
@@ -328,18 +328,18 @@ private val CLAIRE_COLORS = listOf(0xFF3675FF, 0xFF00DFFF, 0xFFA855F7, 0xFFFFFFF
 
 /** Prévisualisation locale des états, sans simuler une connexion IA ou microphone. */
 @Composable
-private fun ClaireOrb(state: Int, animate: Boolean, enhanced: Boolean) {
+private fun ClaireOrb(state: Int, animate: Boolean, enhanced: Boolean, lightweight: Boolean) {
     val target = Color(CLAIRE_COLORS[state])
     var color by remember { mutableStateOf(target) }
     var phase by remember { mutableStateOf(0f) }
-    LaunchedEffect(animate, state, enhanced) {
+    LaunchedEffect(animate, state, enhanced, lightweight) {
         if (!animate || state == 7) {
             color = target
             phase = 0f
         } else {
             val startColor = color
             val start = SystemClock.elapsedRealtime()
-            val interval = if (enhanced) 33L else 66L
+            val interval = when { lightweight -> 100L; enhanced -> 33L; else -> 66L }
             val period = when (state) {
                 1, 3 -> 2200f
                 2 -> 3000f
