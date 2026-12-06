@@ -363,13 +363,26 @@ private fun AuroraSystemStatus(performanceMode: String, compact: Boolean) {
         while (true) {
             clock = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date())
             network = runCatching {
-                val caps = connectivity?.let { it.getNetworkCapabilities(it.activeNetwork) }
-                when {
-                    caps == null -> "Hors ligne"
-                    caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
-                    caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
-                    caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile"
-                    else -> "Réseau"
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    val caps = connectivity?.let { it.getNetworkCapabilities(it.activeNetwork) }
+                    when {
+                        caps == null -> "Hors ligne"
+                        caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+                        caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+                        caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile"
+                        else -> "Réseau"
+                    }
+                } else {
+                    @Suppress("DEPRECATION")
+                    val info = connectivity?.activeNetworkInfo
+                    @Suppress("DEPRECATION")
+                    when {
+                        info?.isConnected != true -> "Hors ligne"
+                        info.type == android.net.ConnectivityManager.TYPE_WIFI -> "Wi-Fi"
+                        info.type == android.net.ConnectivityManager.TYPE_ETHERNET -> "Ethernet"
+                        info.type == android.net.ConnectivityManager.TYPE_MOBILE -> "Mobile"
+                        else -> "Réseau"
+                    }
                 }
             }.getOrDefault("Réseau inconnu")
             delay(15000)
