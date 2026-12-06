@@ -239,7 +239,7 @@ fun HubScreen(
                             )
                         }
                         Spacer(Modifier.width(14.dp))
-                        SectionPanel(state, Modifier.width(178.dp).fillMaxHeight(0.86f))
+                        SectionPanel(state, Modifier.width(160.dp).fillMaxHeight(0.89f))
                         OrbitCarousel(
                             group = state.group,
                             position = state.position,
@@ -265,7 +265,7 @@ fun HubScreen(
                             onLongPress = viewModel::toggleFavorite,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
-                        InfoPanel(state, animated, Modifier.width(212.dp).fillMaxHeight(0.86f))
+                        InfoPanel(state, animated, Modifier.width(226.dp).fillMaxHeight(0.89f))
                     }
                     HintBar(zone)
                 }
@@ -350,7 +350,7 @@ private fun TopBar(state: HubUiState) {
                 letterSpacing = 2.sp,
             )
             Text(
-                text = "V4.0 · POWERED BY CLAIRE",
+                text = "V4.1 · POWERED BY CLAIRE",
                 style = MaterialTheme.typography.labelSmall,
                 color = ClairineColors.TextMuted,
                 letterSpacing = 2.sp,
@@ -380,9 +380,9 @@ private fun TopBar(state: HubUiState) {
 
 @Composable
 private fun SectionPanel(state: HubUiState, modifier: Modifier) {
-    HoloPanel(modifier = modifier, padding = 16.dp) {
+    HoloPanel(modifier = modifier, padding = 13.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxSize()) {
-            Text("ESPACE", style = MaterialTheme.typography.labelSmall, color = ClairineColors.Cyan, letterSpacing = 2.sp)
+            Text("ESPACE  /  NAVIGATION", style = MaterialTheme.typography.labelSmall, color = ClairineColors.Cyan, letterSpacing = 1.sp)
             Text(
                 text = state.section.title,
                 style = MaterialTheme.typography.titleLarge.glowing(),
@@ -398,7 +398,7 @@ private fun SectionPanel(state: HubUiState, modifier: Modifier) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(
-                            if (selected) ClairineColors.Cyan.copy(alpha = 0.14f) else Color.Transparent,
+                            if (selected) ClairineColors.Cyan.copy(alpha = 0.23f) else Color.Transparent,
                             RoundedCornerShape(8.dp),
                         )
                         .padding(horizontal = 6.dp, vertical = 4.dp),
@@ -411,8 +411,8 @@ private fun SectionPanel(state: HubUiState, modifier: Modifier) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = group.title,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (selected) Color.White else ClairineColors.TextMuted,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (selected) Color.White else Color(0xFFBFD5E9),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -441,7 +441,7 @@ private fun SectionPanel(state: HubUiState, modifier: Modifier) {
 
 @Composable
 private fun InfoPanel(state: HubUiState, animated: Boolean, modifier: Modifier) {
-    HoloPanel(modifier = modifier, padding = 18.dp) {
+    HoloPanel(modifier = modifier, padding = 15.dp) {
         Crossfade(
             targetState = state.selectedItem,
             animationSpec = if (animated) tween(220) else snap(),
@@ -458,7 +458,7 @@ private fun InfoPanel(state: HubUiState, animated: Boolean, modifier: Modifier) 
                 }
                 Text(
                     text = item.kicker.uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelMedium,
                     color = ClairineColors.Cyan,
                     letterSpacing = 1.5.sp,
                     maxLines = 2,
@@ -466,25 +466,28 @@ private fun InfoPanel(state: HubUiState, animated: Boolean, modifier: Modifier) 
                 )
                 Text(
                     text = item.title,
-                    style = MaterialTheme.typography.headlineSmall.glowing(radius = 12f),
+                    style = MaterialTheme.typography.headlineMedium.glowing(radius = 12f),
                     color = Color.White,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
                 item.detail?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = ClairineColors.Ember, maxLines = 2)
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = ClairineColors.Ember, maxLines = 2)
                 }
                 item.description?.takeIf { it.isNotBlank() }?.let {
                     Text(
                         text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ClairineColors.TextMuted,
-                        maxLines = 6,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color(0xFFE0EEFC),
+                        maxLines = 5,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Spacer(Modifier.weight(1f))
-                if (item.action != HubAction.None) KeyHint("OK", item.actionLabel)
+                if (item.action != HubAction.None) {
+                    Text("ACTION DISPONIBLE", style = MaterialTheme.typography.labelSmall, color = ClairineColors.Cyan, letterSpacing = 1.sp)
+                    KeyHint("OK", item.actionLabel)
+                }
                 if (item.action is HubAction.Play) {
                     KeyHint("OK long", if (item.isFavorite) "Retirer des favoris" else "Ajouter aux favoris")
                 }
