@@ -139,7 +139,7 @@ private fun HomeContent(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(brand.surface, brand.background, brand.background)))) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -148,7 +148,7 @@ private fun HomeContent(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ClaireOrb(previewState, animate, modeIndex == 2 && !lowMemory, modeIndex == 3 && lowMemory)
                 Column {
-                    Text(brand.appName, style = MaterialTheme.typography.titleLarge, color = brand.primary)
+                    Text(brand.appName, style = MaterialTheme.typography.headlineMedium, color = brand.primary)
                     Text(if (previewState == 0) "Claire · non connectée" else "Claire · aperçu visuel", style = MaterialTheme.typography.labelMedium, color = brand.onSurfaceMuted)
                 }
             }
@@ -185,6 +185,16 @@ private fun HomeContent(
                     }
                     Button(onClick = { previewState = 0; displayPanel = false }) { Text("Fermer") }
                 }
+            }
+        }
+        if (!displayPanel) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("MÉDIATHÈQUE", style = MaterialTheme.typography.titleMedium, color = brand.primary)
+                Text("Accueil · Clairine", style = MaterialTheme.typography.labelMedium, color = brand.onSurfaceMuted)
             }
         }
         if (targetId != null && !displayPanel) {
@@ -354,7 +364,7 @@ private fun ClaireOrb(state: Int, animate: Boolean, enhanced: Boolean, lightweig
             }
         }
     }
-    Canvas(Modifier.size(44.dp)) {
+    Canvas(Modifier.size(64.dp)) {
         val radius = size.minDimension / 2f
         val wave = if (animate && state != 7) sin(phase) else 0f
         val pulse = 0.72f + 0.045f * wave
