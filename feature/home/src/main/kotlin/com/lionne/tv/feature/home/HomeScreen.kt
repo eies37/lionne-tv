@@ -75,6 +75,8 @@ import androidx.tv.material3.Text
 import com.lionne.tv.core.data.SourceFailure
 import com.lionne.tv.core.designsystem.LocalBrand
 import com.lionne.tv.core.designsystem.MediaCard
+import com.lionne.tv.core.designsystem.MediaHeroArtwork
+import androidx.compose.ui.draw.clip
 import com.lionne.tv.core.model.ContentType
 import com.lionne.tv.core.model.MediaEntry
 
@@ -427,38 +429,26 @@ private fun CatalogRows(
 @Composable
 private fun SelectionPreview(entry: MediaEntry, compact: Boolean) {
     val brand = LocalBrand.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
+    val shape = RoundedCornerShape(18.dp)
+    Box(
+        Modifier.fillMaxWidth()
             .padding(horizontal = if (compact) 16.dp else 40.dp)
-            .height(if (compact) 56.dp else 110.dp)
-            .background(Brush.horizontalGradient(listOf(brand.surface, brand.background)), RoundedCornerShape(14.dp))
-            .border(1.dp, brand.primary.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 16.dp, vertical = if (compact) 4.dp else 10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .height(if (compact) 64.dp else 180.dp)
+            .clip(shape)
+            .background(Brush.horizontalGradient(listOf(brand.surface, brand.primary.copy(alpha = 0.18f))))
     ) {
-        val type = if (entry.type == ContentType.LIVE) "En direct" else "À la demande"
-        Text(
-            text = "$type · ${entry.category}",
-            style = MaterialTheme.typography.labelMedium,
-            color = brand.accent,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = entry.title,
-            style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        entry.description?.takeIf { !compact && it.isNotBlank() }?.let { description ->
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = brand.onSurfaceMuted,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+        MediaHeroArtwork(entry.posterUrl ?: entry.logoUrl, Modifier.align(Alignment.CenterEnd).fillMaxWidth(if (compact) 0.40f else 0.68f).height(if (compact) 64.dp else 180.dp))
+        Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(brand.background, brand.background.copy(alpha = 0.92f), brand.background.copy(alpha = 0.12f)))))
+        Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(if (compact) 0.85f else 0.65f).padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            val type = if (entry.type == ContentType.LIVE) "En direct" else "À la demande"
+            Text("$type · ${entry.category}", style = MaterialTheme.typography.labelMedium, color = brand.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(entry.title, style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!compact) {
+                entry.description?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.80f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                Text("OK · Lire   •   Appui long · Favoris", style = MaterialTheme.typography.labelMedium, color = brand.primary)
+            }
         }
     }
 }
