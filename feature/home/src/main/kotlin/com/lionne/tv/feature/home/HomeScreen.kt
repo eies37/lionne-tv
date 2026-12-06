@@ -235,12 +235,15 @@ private fun HomeContent(
                 }
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("ESPACE CLAIRINE", style = MaterialTheme.typography.labelMedium, color = brand.primary)
+                Text("AURORA FUSION", style = MaterialTheme.typography.labelMedium, color = brand.primary)
                 Text(Build.MODEL + " · " + PERFORMANCE_MODES[modeIndex], style = MaterialTheme.typography.labelSmall, color = brand.onSurfaceMuted)
             }
         }
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 4.dp)
+                .background(Brush.horizontalGradient(listOf(Color(0xFF173558).copy(alpha = 0.85f), Color(0xFF28245A).copy(alpha = 0.75f))), RoundedCornerShape(24.dp))
+                .border(1.dp, Color(0xFF87B5FF).copy(alpha = 0.45f), RoundedCornerShape(24.dp))
+                .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -289,12 +292,12 @@ private fun HomeContent(
             if (compact) {
                 SelectionPreview(preview, true)
             } else {
-                Row(Modifier.fillMaxWidth().padding(horizontal = inset), verticalAlignment = Alignment.CenterVertically) {
-                    Text("MÉDIATHÈQUE", style = MaterialTheme.typography.labelMedium, color = brand.primary)
-                    Spacer(Modifier.weight(1f))
-                    Text("Accueil · Clairine", style = MaterialTheme.typography.labelMedium, color = brand.onSurfaceMuted)
+                Row(Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AuroraClairePanel(previewState, animate, lowMemory || memoryPressure, Modifier.width(150.dp))
+                    Box(Modifier.weight(1f)) {
+                        SelectionPreview(preview, false, 0)
+                    }
                 }
-                SelectionPreview(preview, false)
             }
         }
         if (gamingPanel) {
@@ -427,12 +430,34 @@ private fun CatalogRows(
 }
 
 @Composable
-private fun SelectionPreview(entry: MediaEntry, compact: Boolean) {
+private fun AuroraClairePanel(state: Int, animate: Boolean, lightweight: Boolean, modifier: Modifier = Modifier) {
+    val brand = LocalBrand.current
+    val shape = RoundedCornerShape(18.dp)
+    Column(modifier.height(180.dp)
+        .background(Brush.verticalGradient(listOf(Color(0xFF182B58).copy(alpha = 0.75f), Color(0xFF0B142D).copy(alpha = 0.9f))), shape)
+        .border(1.dp, Color(0xFF83B9FF).copy(alpha = 0.45f), shape)
+        .padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        ClaireOrb(state, animate, !lightweight, lightweight, 76)
+        Text("Claire", color = Color(0xFF80E7FF), style = MaterialTheme.typography.titleMedium)
+        Canvas(Modifier.fillMaxWidth().height(16.dp)) {
+            for (i in 0 until 40) {
+                val x = size.width * i / 40f
+                val wave = sin(i * 0.48f) * sin(i * PI.toFloat() / 40f)
+                drawLine(Color(0xFF75B9FF).copy(alpha = 0.60f), Offset(x, center.y - wave * size.height * 0.35f), Offset(x + size.width / 40f, center.y + wave * size.height * 0.35f), 1.dp.toPx())
+            }
+        }
+        Text("Bienvenue", color = Color.White, style = MaterialTheme.typography.labelMedium)
+        Text("Assistant non connecté", color = brand.onSurfaceMuted, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun SelectionPreview(entry: MediaEntry, compact: Boolean, horizontalInset: Int = if (compact) 16 else 40) {
     val brand = LocalBrand.current
     val shape = RoundedCornerShape(18.dp)
     Box(
         Modifier.fillMaxWidth()
-            .padding(horizontal = if (compact) 16.dp else 40.dp)
+            .padding(horizontal = horizontalInset.dp)
             .height(if (compact) 64.dp else 180.dp)
             .clip(shape)
             .background(Brush.horizontalGradient(listOf(brand.surface, brand.primary.copy(alpha = 0.18f))))
