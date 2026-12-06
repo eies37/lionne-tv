@@ -1,6 +1,14 @@
 package com.lionne.tv.feature.home
 
 import android.app.ActivityManager
+import android.content.Intent
+import android.content.ComponentName
+import android.graphics.Bitmap
+import android.widget.Toast
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.content.Context
 import android.os.Build
 import androidx.compose.ui.platform.LocalContext
@@ -106,6 +114,7 @@ private fun HomeContent(
     var modeIndex by rememberSaveable { mutableStateOf(preferences.getInt("mode", 3).coerceIn(0, 4)) }
     var customMotion by rememberSaveable { mutableStateOf(preferences.getBoolean("motion", false)) }
     var memoryPressure by remember { mutableStateOf(false) }
+    var appsPanel by rememberSaveable { mutableStateOf(false) }
     var displayPanel by rememberSaveable { mutableStateOf(false) }
     var previewState by rememberSaveable { mutableStateOf(0) }
     LaunchedEffect(modeIndex) {
@@ -153,7 +162,8 @@ private fun HomeContent(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = { displayPanel = !displayPanel }) { Text("Affichage") }
+                Button(onClick = { appsPanel = !appsPanel; displayPanel = false }) { Text(if (appsPanel) "Média" else "Applications") }
+                Button(onClick = { displayPanel = !displayPanel; appsPanel = false }) { Text("Affichage") }
                 Button(onClick = onSettings) { Text("Paramètres") }
             }
         }
@@ -187,7 +197,7 @@ private fun HomeContent(
                 }
             }
         }
-        if (!displayPanel) {
+        if (!displayPanel && !appsPanel) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -197,14 +207,18 @@ private fun HomeContent(
                 Text("Accueil · Clairine", style = MaterialTheme.typography.labelMedium, color = brand.onSurfaceMuted)
             }
         }
-        if (targetId != null && !displayPanel) {
+        if (targetId != null && !displayPanel && !appsPanel) {
             val preview = focusedEntry ?: state.rows.first { it.key == targetRowKey }
                 .items.first { it.entry.id == targetId }.entry
             SelectionPreview(preview)
         }
-        CatalogRows(state, listState, targetId, targetRowKey, focusTarget, viewModel, onPlay) { entry, isTarget ->
-            focusedEntry = entry
-            if (isTarget) targetFocused = true
+        if (appsPanel) {
+            InstalledAppsPanel { appsPanel = false }
+        } else {
+            CatalogRows(state, listState, targetId, targetRowKey, focusTarget, viewModel, onPlay) { entry, isTarget ->
+                focusedEntry = entry
+                if (isTarget) targetFocused = true
+            }
         }
     }
 
@@ -408,6 +422,70 @@ private fun FailuresBanner(failures: List<SourceFailure>) {
                 text = "${failure.sourceName} : ${failure.message}",
                 style = MaterialTheme.typography.bodySmall,
             )
+        }
+    }
+}
+
+
+private data class LaunchableApp(val label: String, val component: ComponentName)
+
+@Composable
+private fun InstalledAppsPanel(onClose: () -> Unit) {
+    val context = LocalContext.current
+    val pm = context.packageManager
+    var apps by remember { mutableStateOf<List<LaunchableApp>?>(null) }
+    var refresh by remember { mutableStateOf(0) }
+    LaunchedEffect(refresh) {
+        apps = withContext(Dispatchers.IO) {
+            listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER)
+                .flatMap { category -> pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(category), 0) }
+                .filter { it.activityInfo.packageName != context.packageName && it.activityInfo.exported }
+                .distinctBy { it.activityInfo.packageName }
+                .map { LaunchableApp(it.loadLabel(pm).toString(), ComponentName(it.activityInfo.packageName, it.activityInfo.name)) }
+                .sortedBy { it.label.lowercase() }
+        }
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Mes applications", style = MaterialTheme.typography.headlineMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { refresh++ }) { Text("Actualiser") }
+                Button(onClick = onClose) { Text("Retour") }
+            }
+        }
+        val current = apps
+        if (current == null) {
+            Text("Recherche des applications…")
+        } else if (current.isEmpty()) {
+            Text("Aucune application accessible.")
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
+                items(current.chunked(4)) { group ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        group.forEach { app ->
+                            Button(onClick = {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_MAIN).setComponent(app.component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                }.onFailure { Toast.makeText(context, "Impossible de lancer " + app.label, Toast.LENGTH_SHORT).show() }
+                            }, modifier = Modifier.width(164.dp)) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 8.dp)) {
+                                    val icon = remember(app.component) {
+                                        runCatching {
+                                            val drawable = pm.getActivityIcon(app.component)
+                                            val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+                                            drawable.setBounds(0, 0, 96, 96)
+                                            drawable.draw(android.graphics.Canvas(bitmap))
+                                            bitmap.asImageBitmap()
+                                        }.getOrNull()
+                                    }
+                                    if (icon != null) Image(icon, contentDescription = null, modifier = Modifier.size(44.dp))
+                                    Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
