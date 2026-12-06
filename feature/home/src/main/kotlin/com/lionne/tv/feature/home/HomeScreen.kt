@@ -208,7 +208,7 @@ private fun HomeContent(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(brand.background)) {
-    val compact = maxWidth < 800.dp || maxHeight < 450.dp
+    val compact = maxWidth < 600.dp || maxHeight < 330.dp
     val inset = if (compact) 16.dp else 40.dp
     Canvas(Modifier.fillMaxSize()) {
         drawRect(Brush.radialGradient(listOf(ambientColor.copy(alpha = 0.23f), Color.Transparent), center = Offset(size.width * 0.18f, size.height * 0.08f), radius = size.width * 0.70f))
@@ -314,9 +314,9 @@ private fun HomeContent(
                 SelectionPreview(preview, true)
             } else {
                 Row(Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AuroraClairePanel(previewState, animate, lowMemory || memoryPressure, Modifier.width(180.dp))
+                    AuroraClairePanel(previewState, animate, lowMemory || memoryPressure, Modifier.width(if (maxWidth < 900.dp) 128.dp else 180.dp), if (maxHeight < 550.dp) 124 else 210)
                     Box(Modifier.weight(1f)) {
-                        SelectionPreview(preview, false, 0)
+                        SelectionPreview(preview, false, 0, if (maxHeight < 550.dp) 124 else 210)
                     }
                 }
             }
@@ -619,14 +619,14 @@ private fun AuroraShortcutTile(title: String, subtitle: String, accent: Color, o
 }
 
 @Composable
-private fun AuroraClairePanel(state: Int, animate: Boolean, lightweight: Boolean, modifier: Modifier = Modifier) {
+private fun AuroraClairePanel(state: Int, animate: Boolean, lightweight: Boolean, modifier: Modifier = Modifier, panelHeight: Int = 210) {
     val brand = LocalBrand.current
     val shape = RoundedCornerShape(18.dp)
-    Column(modifier.height(210.dp)
+    Column(modifier.height(panelHeight.dp)
         .background(Brush.verticalGradient(listOf(Color(0xFF182B58).copy(alpha = 0.75f), Color(0xFF0B142D).copy(alpha = 0.9f))), shape)
         .border(1.dp, Color(0xFF83B9FF).copy(alpha = 0.45f), shape)
         .padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        ClaireOrb(state, animate, !lightweight, lightweight, 110)
+        ClaireOrb(state, animate, !lightweight, lightweight, if (panelHeight < 150) 48 else 110)
         Text("Claire", color = Color(0xFF80E7FF), style = MaterialTheme.typography.titleMedium)
         Canvas(Modifier.fillMaxWidth().height(16.dp)) {
             for (i in 0 until 40) {
@@ -641,13 +641,13 @@ private fun AuroraClairePanel(state: Int, animate: Boolean, lightweight: Boolean
 }
 
 @Composable
-private fun SelectionPreview(entry: MediaEntry, compact: Boolean, horizontalInset: Int = if (compact) 16 else 40) {
+private fun SelectionPreview(entry: MediaEntry, compact: Boolean, horizontalInset: Int = if (compact) 16 else 40, heroHeight: Int = if (compact) 64 else 210) {
     val brand = LocalBrand.current
     val shape = RoundedCornerShape(18.dp)
     Box(
         Modifier.fillMaxWidth()
             .padding(horizontal = horizontalInset.dp)
-            .height(if (compact) 64.dp else 210.dp)
+            .height(heroHeight.dp)
             .clip(shape)
             .background(Brush.horizontalGradient(listOf(brand.surface, brand.primary.copy(alpha = 0.18f))))
             .border(1.dp, Brush.horizontalGradient(listOf(Color(0xFF78DFFF).copy(alpha = 0.70f), Color(0xFFA48AFF).copy(alpha = 0.45f))), shape)
@@ -658,7 +658,7 @@ private fun SelectionPreview(entry: MediaEntry, compact: Boolean, horizontalInse
             val type = if (entry.type == ContentType.LIVE) "En direct" else "À la demande"
             Text("$type · ${entry.category}", style = MaterialTheme.typography.labelMedium, color = brand.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(entry.title, style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineLarge, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (!compact) {
+            if (!compact && heroHeight >= 150) {
                 entry.description?.takeIf { it.isNotBlank() }?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.80f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
