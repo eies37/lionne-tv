@@ -469,10 +469,55 @@ private fun CatalogRows(
             }
         }
         item(key = "aurora-apps") {
-            AuroraShortcutBand("Applications", "Vos applications installées", Color(0xFF72D7FF), onApps) {
-                item { AuroraShortcutTile("Mes applications", "Ouvrir la grille", Color(0xFF72D7FF), onApps) }
+            AuroraInstalledAppsBand(onApps)
+        }
+    }
+}
+
+@Composable
+private fun AuroraInstalledAppsBand(onApps: () -> Unit) {
+    val context = LocalContext.current
+    val pm = context.packageManager
+    var shortcuts by remember { mutableStateOf<List<LaunchableApp>>(emptyList()) }
+    LaunchedEffect(context) {
+        shortcuts = withContext(Dispatchers.IO) {
+            val favorites = context.getSharedPreferences("clairine_apps", Context.MODE_PRIVATE)
+                .getStringSet("favorites", emptySet()).orEmpty()
+            listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER)
+                .flatMap { category -> pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(category), 0) }
+                .filter { it.activityInfo.packageName != context.packageName && it.activityInfo.exported }
+                .distinctBy { it.activityInfo.packageName }
+                .map { LaunchableApp(it.loadLabel(pm).toString(), ComponentName(it.activityInfo.packageName, it.activityInfo.name)) }
+                .sortedWith(compareByDescending<LaunchableApp> { it.component.packageName in favorites }.thenBy { it.label.lowercase() })
+                .take(8)
+        }
+    }
+    AuroraShortcutBand("Applications", "Vos applications installées", Color(0xFF72D7FF), onApps) {
+        items(shortcuts, key = { it.component.flattenToString() }) { app ->
+            var focused by remember { mutableStateOf(false) }
+            val icon = remember(app.component) {
+                runCatching {
+                    val drawable = pm.getActivityIcon(app.component)
+                    val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+                    drawable.setBounds(0, 0, 96, 96)
+                    drawable.draw(android.graphics.Canvas(bitmap))
+                    bitmap.asImageBitmap()
+                }.getOrNull()
+            }
+            Button(onClick = {
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_MAIN).setComponent(app.component).addCategory(Intent.CATEGORY_LAUNCHER))
+                }.onFailure { Toast.makeText(context, "Impossible de lancer " + app.label, Toast.LENGTH_SHORT).show() }
+            }, modifier = Modifier.width(124.dp).onFocusChanged { focused = it.isFocused }
+                .border(if (focused) 2.dp else 1.dp, Color(0xFF72D7FF).copy(alpha = if (focused) 1f else 0.35f), RoundedCornerShape(14.dp))) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (icon != null) Image(icon, contentDescription = null, modifier = Modifier.size(44.dp))
+                    else Text(app.label.take(2).uppercase(), style = MaterialTheme.typography.titleLarge)
+                    Text(app.label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
+        item { AuroraShortcutTile("Toutes les apps", "Ouvrir la grille", Color(0xFF72D7FF), onApps) }
     }
 }
 
@@ -610,6 +655,16 @@ private fun ClaireOrb(state: Int, animate: Boolean, enhanced: Boolean, lightweig
         }
         drawCircle(brush = Brush.radialGradient(listOf(Color.White, color, color.copy(alpha = 0.12f)), center = center, radius = radius * 0.43f), radius = radius * 0.43f)
         if (!lightweight) {
+            val orbTint = if (state == 0) Color(0xFFB49CFF) else color
+            rotate(if (animate && state != 7) -phase * 40f else -25f) {
+                repeat(3) { index ->
+                    val width = radius * (1.12f + index * 0.12f)
+                    val height = radius * (0.32f + index * 0.13f)
+                    drawOval(Brush.horizontalGradient(listOf(Color.Transparent, orbTint.copy(alpha = 0.80f), Color.White.copy(alpha = 0.65f), Color.Transparent)),
+                        topLeft = Offset(center.x - width / 2f, center.y - height / 2f),
+                        size = Size(width, height), style = Stroke((1.1f + index * 0.25f).dp.toPx()))
+                }
+            }
             repeat(24) { i ->
                 val angle = i * PI.toFloat() / 12f
                 val inner = radius * if (i % 6 == 0) 0.82f else 0.88f
