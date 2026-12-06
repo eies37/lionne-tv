@@ -305,7 +305,12 @@ private fun HomeContent(
         } else if (appsPanel) {
             InstalledAppsPanel { appsPanel = false }
         } else if (!displayPanel) {
-            CatalogRows(state, listState, targetId, targetRowKey, focusTarget, viewModel, onPlay) { entry, isTarget ->
+            CatalogRows(state, listState, targetId, targetRowKey, focusTarget, viewModel, onPlay,
+                onGaming = { gamingPanel = true; appsPanel = false; displayPanel = false },
+                onApps = { appsPanel = true; gamingPanel = false; displayPanel = false },
+                onGamingService = { gamingPanel = true; gamingUrl = it },
+                compact = compact,
+            ) { entry, isTarget ->
                 focusedEntry = entry
                 if (isTarget) targetFocused = true
             }
@@ -364,13 +369,17 @@ private fun CatalogRows(
     focusTarget: FocusRequester,
     viewModel: HomeViewModel,
     onPlay: (MediaEntry) -> Unit,
+    onGaming: () -> Unit,
+    onApps: () -> Unit,
+    onGamingService: (String) -> Unit,
+    compact: Boolean,
     onFocused: (MediaEntry, Boolean) -> Unit,
 ) {
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 48.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        contentPadding = PaddingValues(horizontal = if (compact) 16.dp else 40.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (state.failures.isNotEmpty()) {
             item(key = "failures") { FailuresBanner(state.failures) }
@@ -425,8 +434,52 @@ private fun CatalogRows(
                 }
             }
         }
+        item(key = "aurora-gaming") {
+            AuroraShortcutBand("Gaming Hub", "Jeux en streaming", Color(0xFF9A83FF), onGaming) {
+                val services = listOf("Xbox Cloud Gaming", "GeForce NOW", "Amazon Luna")
+                val urls = listOf("https://www.xbox.com/play", "https://play.geforcenow.com/", "https://luna.amazon.com/")
+                items(services.size) { index ->
+                    AuroraShortcutTile(services[index], "Cloud gaming", listOf(Color(0xFF45B86A), Color(0xFF8DC63F), Color(0xFFA78BFA))[index]) { onGamingService(urls[index]) }
+                }
+                item { AuroraShortcutTile("Steam Link", "Tous les services", Color(0xFF69C9FF), onGaming) }
+            }
+        }
+        item(key = "aurora-apps") {
+            AuroraShortcutBand("Applications", "Vos applications installées", Color(0xFF72D7FF), onApps) {
+                item { AuroraShortcutTile("Mes applications", "Ouvrir la grille", Color(0xFF72D7FF), onApps) }
+            }
+        }
     }
+}
 
+@Composable
+private fun AuroraShortcutBand(title: String, subtitle: String, accent: Color, onOpen: () -> Unit, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    Column(Modifier.fillMaxWidth()
+        .background(Brush.horizontalGradient(listOf(accent.copy(alpha = 0.18f), Color(0xFF101A35).copy(alpha = 0.85f))), shape)
+        .border(1.dp, accent.copy(alpha = 0.45f), shape)
+        .padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Column {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = Color.White)
+                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = accent)
+            }
+            Button(onClick = onOpen) { Text("Explorer") }
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 4.dp), content = content)
+    }
+}
+
+@Composable
+private fun AuroraShortcutTile(title: String, subtitle: String, accent: Color, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Button(onClick = onClick, modifier = Modifier.width(190.dp).onFocusChanged { focused = it.isFocused }
+        .border(if (focused) 2.dp else 1.dp, accent.copy(alpha = if (focused) 1f else 0.45f), RoundedCornerShape(14.dp))) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
 }
 
 @Composable
