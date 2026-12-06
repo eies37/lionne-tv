@@ -144,3 +144,11 @@ internal fun initials(title: String): String =
         .take(2)
         .joinToString("") { it.first().uppercase() }
         .ifEmpty { "?" }
+
+/** Image de présentation sans ajouter de dépendance Coil aux modules fonctionnels. */
+@Composable
+fun MediaHeroArtwork(imageUrl: String?, modifier: Modifier = Modifier) {
+    if (imageUrl != null) {
+        AsyncImage(model = imageUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
+    }
+}
