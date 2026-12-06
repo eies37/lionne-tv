@@ -50,7 +50,7 @@ adb logcat -c
 adb shell am start -W -n com.lionne.tv/.MainActivity
 sleep 15
 dump_ui home.xml
-expect home.xml "Lionne TV" "Accueil"
+expect home.xml "Clairine TV" "Accueil"
 expect home.xml "En direct · Tests" "Accueil"
 expect home.xml "Direct de test HLS" "Accueil"
 adb shell screencap -p /sdcard/home.png && adb pull /sdcard/home.png "$OUT/home.png" >/dev/null
@@ -110,34 +110,71 @@ expect vod-pause.xml "En pause" "Pause VOD"
 adb shell input keyevent KEYCODE_BACK
 sleep 3
 
-# 7. Paramètres : ouvrir, ouvrir la boîte d'ajout, l'annuler, revenir
-adb shell input keyevent KEYCODE_DPAD_UP
-sleep 1
-adb shell input keyevent KEYCODE_DPAD_UP
-sleep 1
-dump_ui focus-header.xml
-adb shell input keyevent KEYCODE_DPAD_CENTER
-sleep 2
-dump_ui settings.xml
-expect settings.xml "Listes M3U" "Paramètres"
-expect settings.xml "Ajouter une liste" "Paramètres"
-adb shell input keyevent KEYCODE_DPAD_RIGHT
-sleep 1
-adb shell input keyevent KEYCODE_DPAD_CENTER
-sleep 2
-dump_ui settings-add.xml
-expect settings-add.xml "Adresse de la liste M3U" "Paramètres (ajout)"
-adb shell input keyevent KEYCODE_BACK
-sleep 1
-adb shell input keyevent KEYCODE_BACK
-sleep 1
-dump_ui settings-close.xml
-if grep -qF "Listes M3U" "$OUT/settings-close.xml"; then
+# 7. Paramètres : naviguer au D-pad et vérifier la destination réelle.
+# Le menu horizontal a changé : ne plus supposer que deux pressions suffisent.
+focused_button() {
+  python3 - "$OUT/$1" "$2" <<'PYFOCUS'
+import sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+    label = sys.argv[2]
+    found = any(n.get("focused") == "true" and any(
+        x.get("text") == label or x.get("content-desc") == label
+        for x in n.iter()) for n in root.iter("node"))
+    sys.exit(0 if found else 1)
+except (ET.ParseError, OSError):
+    sys.exit(1)
+PYFOCUS
+}
+
+focus_via_keys() {
+  local label="$1"; shift
+  dump_ui focus-search.xml
+  if focused_button focus-search.xml "$label"; then return 0; fi
+  for key in "$@"; do
+    adb shell input keyevent "$key"
+    sleep 0.4
+    dump_ui focus-search.xml
+    if focused_button focus-search.xml "$label"; then return 0; fi
+  done
+  return 1
+}
+
+if focus_via_keys "Paramètres" KEYCODE_DPAD_UP KEYCODE_DPAD_UP KEYCODE_DPAD_UP KEYCODE_DPAD_RIGHT KEYCODE_DPAD_RIGHT KEYCODE_DPAD_RIGHT KEYCODE_DPAD_RIGHT KEYCODE_DPAD_RIGHT KEYCODE_DPAD_RIGHT; then
+  adb shell input keyevent KEYCODE_DPAD_CENTER
+  sleep 2
+  dump_ui settings.xml
+  expect settings.xml "Listes M3U" "Paramètres"
+  expect settings.xml "Ajouter une liste" "Paramètres"
+  adb shell screencap -p /sdcard/settings.png && adb pull /sdcard/settings.png "$OUT/settings.png" >/dev/null
+  if focus_via_keys "Ajouter une liste" KEYCODE_DPAD_RIGHT KEYCODE_DPAD_LEFT KEYCODE_DPAD_UP KEYCODE_DPAD_RIGHT KEYCODE_DPAD_DOWN KEYCODE_DPAD_RIGHT; then
+    adb shell input keyevent KEYCODE_DPAD_CENTER
+    sleep 2
+    dump_ui settings-add.xml
+    expect settings-add.xml "Adresse de la liste M3U" "Paramètres (ajout)"
+    adb shell input keyevent KEYCODE_BACK
+    sleep 1
+    dump_ui settings-close.xml
+    if grep -qF "Adresse de la liste M3U" "$OUT/settings-close.xml"; then
+      adb shell input keyevent KEYCODE_BACK
+      sleep 1
+    fi
+  else
+    ko "Navigation D-pad : bouton Ajouter une liste inaccessible"
+  fi
   adb shell input keyevent KEYCODE_BACK
   sleep 2
+  dump_ui settings-close.xml
+  if grep -qF "Listes M3U" "$OUT/settings-close.xml"; then
+    adb shell input keyevent KEYCODE_BACK
+    sleep 2
+  fi
+  dump_ui home-final.xml
+  expect home-final.xml "Direct de test HLS" "Retour des Paramètres"
+else
+  ko "Navigation D-pad : bouton Paramètres inaccessible"
+  cp "$OUT/focus-search.xml" "$OUT/settings-focus-failed.xml"
 fi
-dump_ui home-final.xml
-expect home-final.xml "Direct de test HLS" "Retour des Paramètres"
 
 # 8. Plantages et erreurs du lecteur
 adb logcat -d > "$OUT/logcat.txt"
