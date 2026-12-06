@@ -20,13 +20,13 @@ import kotlin.random.Random
  *
  * Tout est dessiné dans un seul Canvas, à partir d'une horloge lue au moment du dessin :
  * aucune recomposition par image, ce qui reste léger pour les processeurs des TV.
- * Si [animated] est faux, le décor est figé.
+ * Si [animated] est faux, le décor est figé ; [lite] divise par deux étoiles et éclats (Sticks peu puissantes).
  */
 @Composable
-fun SpaceBackground(modifier: Modifier = Modifier, animated: Boolean = true) {
+fun SpaceBackground(modifier: Modifier = Modifier, animated: Boolean = true, lite: Boolean = false) {
     val clock = rememberLoopClock(animated, periodMillis = LOOP_MILLIS, label = "Espace")
-    val stars = remember { stars(STAR_COUNT, seed = 7) }
-    val shards = remember { shards(SHARD_COUNT, seed = 11) }
+    val stars = remember(lite) { stars(if (lite) STAR_COUNT / 2 else STAR_COUNT, seed = 7) }
+    val shards = remember(lite) { shards(if (lite) SHARD_COUNT / 2 else SHARD_COUNT, seed = 11) }
     Canvas(modifier = modifier) {
         val t = clock.value
         drawRect(

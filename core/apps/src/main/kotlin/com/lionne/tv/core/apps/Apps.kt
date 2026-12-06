@@ -1,5 +1,6 @@
 package com.lionne.tv.core.apps
 
+import android.app.ActivityManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
@@ -12,6 +13,7 @@ import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.speech.RecognizerIntent
 import android.view.InputDevice
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
@@ -160,5 +162,33 @@ class HomeLauncherToggle(context: Context, aliasClassName: String) {
         true
     } catch (e: ActivityNotFoundException) {
         false
+    }
+}
+
+/**
+ * Ce que sait faire l'appareil. Clairine vise d'abord la Fire TV Stick (Fire OS, basé sur Android) :
+ * Amazon y bloque les écrans d'accueil tiers et réserve le micro de la télécommande à Alexa.
+ */
+class DeviceProfile(context: Context) {
+    private val appContext = context.applicationContext
+    private val pm = appContext.packageManager
+
+    /** Fire TV (Stick, Cube, téléviseurs Fire TV). */
+    val isFireTv: Boolean = pm.hasSystemFeature(FIRE_TV_FEATURE)
+
+    /** Le mode lanceur n'a de sens que hors Fire TV (Amazon impose son écran d'accueil). */
+    val launcherModeAvailable: Boolean get() = !isFireTv
+
+    /** Dictée vocale disponible (absente des Fire TV, où le micro sert à Alexa). */
+    @Suppress("DEPRECATION") // queryIntentActivities(Intent, ResolveInfoFlags) n'existe qu'à partir d'Android 13.
+    val voiceInputAvailable: Boolean =
+        pm.queryIntentActivities(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH), 0).isNotEmpty()
+
+    /** Appareil à faible mémoire (Sticks d'entrée de gamme) : animations allégées par défaut. */
+    val isLowPower: Boolean =
+        (appContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
+
+    private companion object {
+        const val FIRE_TV_FEATURE = "amazon.hardware.fire_tv"
     }
 }

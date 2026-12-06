@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.Settings
 import android.speech.RecognizerIntent
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,6 +50,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -108,6 +110,14 @@ fun HubScreen(
     val claireRailFocus = remember { FocusRequester() }
     var zone by remember { mutableStateOf(if (viewModel.focusOnOrbit) Zone.Orbit else Zone.Rail) }
     var orbitFocused by remember { mutableStateOf(false) }
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+
+    /** Mémorise où est l'utilisateur (orbite ou menu) pour l'y ramener au retour du lecteur. */
+    fun enter(newZone: Zone) {
+        if (zone != newZone) Log.d(TAG, "focus : $newZone")
+        zone = newZone
+        viewModel.focusOnOrbit = newZone == Zone.Orbit
+    }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshDevice() }
 
@@ -115,7 +125,7 @@ fun HubScreen(
         when (event) {
             null -> Unit
             is HubEvent.Play -> {
-                viewModel.focusOnOrbit = zone == Zone.Orbit
+                Log.d(TAG, "lecture : ${event.entry.id}")
                 onPlay(event.entry)
             }
             HubEvent.OpenPlaylists -> onOpenPlaylists()
@@ -148,11 +158,12 @@ fun HubScreen(
         }
     }
 
-    BackHandler(enabled = !state.claire.open && zone == Zone.Orbit) {
-        railFocus[state.section]?.requestFocus()
+    // Retour depuis l'orbite : menu. Fondé sur le focus réel de l'orbite, pas sur une supposition.
+    BackHandler(enabled = !state.claire.open && orbitFocused) {
+        railFocus.getValue(state.section).requestFocus()
     }
     // En mode lanceur, Retour depuis le menu revient à l'orbite au lieu de quitter.
-    BackHandler(enabled = !state.claire.open && zone == Zone.Rail && launcherMode) {
+    BackHandler(enabled = !state.claire.open && !orbitFocused && launcherMode) {
         orbitFocus.requestFocus()
     }
 
@@ -161,8 +172,8 @@ fun HubScreen(
             .fillMaxSize()
             .background(ClairineColors.SpaceDeep)
             .onPreviewKeyEvent { event ->
-                // Touche Recherche (ou micro) de la télécommande : Claire.
-                if (event.key == Key.Search || event.key == Key.VoiceAssist) {
+                // Claire : touche Menu (≡) de la télécommande Fire TV, ou Recherche sur Android TV.
+                if (event.key == Key.Menu || event.key == Key.Search || event.key == Key.VoiceAssist) {
                     if (event.type == KeyEventType.KeyUp && !state.claire.open) viewModel.openClaire()
                     true
                 } else {
@@ -174,7 +185,7 @@ fun HubScreen(
         val scale = min(maxWidth.value / STAGE_WIDTH, maxHeight.value / STAGE_HEIGHT)
         CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) {
             Box(Modifier.fillMaxSize()) {
-                SpaceBackground(Modifier.fillMaxSize(), animated = animated)
+                SpaceBackground(Modifier.fillMaxSize(), animated = animated, lite = state.lowPower)
                 Column(Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 18.dp)) {
                     TopBar(state)
                     Row(
@@ -206,7 +217,7 @@ fun HubScreen(
                                         .focusRequester(railFocus.getValue(section))
                                         .onFocusChanged {
                                             if (it.isFocused) {
-                                                zone = Zone.Rail
+                                                enter(Zone.Rail)
                                                 viewModel.selectSection(section)
                                             }
                                         },
@@ -219,7 +230,7 @@ fun HubScreen(
                                 onClick = viewModel::openClaire,
                                 modifier = Modifier
                                     .focusRequester(claireRailFocus)
-                                    .onFocusChanged { if (it.isFocused) zone = Zone.Rail },
+                                    .onFocusChanged { if (it.isFocused) enter(Zone.Rail) },
                             )
                         }
                         Spacer(Modifier.width(14.dp))
@@ -238,11 +249,14 @@ fun HubScreen(
                             focusRequester = orbitFocus,
                             onFocusChanged = { focused ->
                                 orbitFocused = focused
-                                if (focused) zone = Zone.Orbit
+                                if (focused) enter(Zone.Orbit)
                             },
                             onMove = viewModel::move,
                             onChangeGroup = viewModel::changeGroup,
-                            onActivate = { handle(viewModel.activate(it)) },
+                            onActivate = {
+                                Log.d(TAG, "OK : ${it.key}")
+                                handle(viewModel.activate(it))
+                            },
                             onLongPress = viewModel::toggleFavorite,
                             modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
@@ -267,6 +281,7 @@ fun HubScreen(
                     ClairePanel(
                         state = state.claire,
                         animated = animated,
+                        voiceAvailable = state.voiceAvailable,
                         onSubmit = ::askClaire,
                         onVoice = ::startVoice,
                         onResult = { item ->
@@ -288,15 +303,22 @@ fun HubScreen(
         }
     }
 
-    // Focus initial (et retour du lecteur ou de Claire) : orbite, ou menu si on y était.
-    LaunchedEffect(state.claire.open) {
-        if (state.claire.open) return@LaunchedEffect
-        repeat(FOCUS_ATTEMPTS) {
+    // Focus initial, retour du lecteur ou de Claire : orbite, ou menu si on y était.
+    // On insiste jusqu'à ce que le focus soit stable : au démarrage, la fenêtre peut ne le recevoir
+    // qu'après les premières images, et Android le redonne alors au premier élément venu.
+    LaunchedEffect(state.claire.open, windowFocused) {
+        if (state.claire.open || !windowFocused) return@LaunchedEffect
+        var stableFrames = 0
+        repeat(FOCUS_GUARD_FRAMES) {
             withFrameNanos { }
-            val target = if (viewModel.focusOnOrbit) orbitFocus else railFocus.getValue(state.section)
-            if (viewModel.focusOnOrbit && orbitFocused) return@LaunchedEffect
-            if (!viewModel.focusOnOrbit && zone == Zone.Rail) return@LaunchedEffect
-            runCatching { target.requestFocus() }
+            val wantOrbit = viewModel.focusOnOrbit
+            val settled = if (wantOrbit) orbitFocused else zone == Zone.Rail
+            if (settled) {
+                if (++stableFrames >= STABLE_FRAMES) return@LaunchedEffect
+            } else {
+                stableFrames = 0
+                runCatching { (if (wantOrbit) orbitFocus else railFocus.getValue(state.section)).requestFocus() }
+            }
         }
     }
 }
@@ -483,7 +505,7 @@ private fun HintBar(zone: Zone) {
             KeyHint("▶", "Entrer")
             KeyHint("OK", "Choisir")
         }
-        KeyHint("Recherche", "Claire")
+        KeyHint("≡", "Claire")
     }
 }
 
@@ -504,6 +526,9 @@ private fun KeyHint(key: String, label: String) {
 
 private fun currentTime(): String = SimpleDateFormat("HH:mm", Locale.FRANCE).format(Date())
 
+private const val TAG = "Clairine"
+private const val FOCUS_GUARD_FRAMES = 180
+private const val STABLE_FRAMES = 10
 private const val MAX_GROUPS_SHOWN = 7
 private const val NOTICE_MILLIS = 4_000L
 private const val CLOCK_TICK_MILLIS = 5_000L

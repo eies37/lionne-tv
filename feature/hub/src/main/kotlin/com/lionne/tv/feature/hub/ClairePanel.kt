@@ -64,6 +64,7 @@ import com.lionne.tv.core.designsystem.holoGlass
 internal fun ClairePanel(
     state: ClaireUiState,
     animated: Boolean,
+    voiceAvailable: Boolean,
     onSubmit: (String) -> Unit,
     onVoice: () -> Unit,
     onResult: (HubItem) -> Unit,
@@ -159,7 +160,8 @@ internal fun ClairePanel(
                                 }
                             },
                         )
-                        RoundButton(icon = ClairineIcon.Mic, label = "Parler à Claire", onClick = onVoice)
+                        // Pas de dictée sur Fire TV (le micro de la télécommande est réservé à Alexa).
+                        if (voiceAvailable) RoundButton(icon = ClairineIcon.Mic, label = "Parler à Claire", onClick = onVoice)
                         RoundButton(icon = ClairineIcon.Play, label = "Envoyer", onClick = { submit() })
                     }
                     if (state.suggestions.isNotEmpty()) {

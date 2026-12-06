@@ -6,6 +6,8 @@ Cahier des charges et architecture. Document vivant : tout point marqué **[À C
 
 Lionne TV est une application de télévision pour **Android TV / Google TV** (Sony, TCL, Philips, Hisense sous Google TV, Chromecast avec Google TV, box Android…).
 
+**Cible principale de Clairine TV V4 : Fire TV Stick sous Fire OS** (basé sur Android). Les Fire TV sous Vega OS (Linux) ne peuvent pas installer l'application. Sur Fire TV, Amazon bloque les écrans d'accueil tiers et réserve le micro de la télécommande à Alexa.
+
 - **Exigence clé d'eies37 : l'application doit être modulable.** On doit pouvoir ajouter, retirer ou remplacer une source de contenu, un écran, le lecteur ou l'identité visuelle sans réécrire le reste.
 - Objectif principal, public visé, ce qui la distingue : _à définir_ **[À CONFIRMER]**
 

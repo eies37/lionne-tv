@@ -14,6 +14,7 @@ import com.lionne.tv.core.data.SourcesConfig
 import com.lionne.tv.core.data.TextLoader
 import com.lionne.tv.core.data.UiPreferences
 import com.lionne.tv.core.apps.AppsRepository
+import com.lionne.tv.core.apps.DeviceProfile
 import com.lionne.tv.core.apps.HomeLauncherToggle
 import com.lionne.tv.core.storage.PreferencesUiPreferences
 import com.lionne.tv.core.storage.PreferencesFavoritesStore
@@ -56,6 +57,9 @@ class AppContainer(context: Context) {
 
     /** Préférences d'interface (animations, accueil classique ou V4). */
     val uiPreferences: UiPreferences = PreferencesUiPreferences(appContext)
+
+    /** Capacités de l'appareil (Fire TV, dictée, faible mémoire). */
+    val device = DeviceProfile(appContext)
 
     /** Applications installées sur la TV (module Applications et Gaming Hub). */
     val apps = AppsRepository(appContext)

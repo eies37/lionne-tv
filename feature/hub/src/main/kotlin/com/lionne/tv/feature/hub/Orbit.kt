@@ -1,5 +1,6 @@
 package com.lionne.tv.feature.hub
 
+import android.util.Log
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -89,6 +90,7 @@ internal fun OrbitCarousel(
     fun handleKey(event: KeyEvent): Boolean {
         val item = items.getOrNull(selected)
         if (event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter) {
+            Log.d("Clairine", "orbite : OK ${event.type} (répétition ${event.nativeKeyEvent.repeatCount})")
             when (event.type) {
                 KeyEventType.KeyDown -> if (event.nativeKeyEvent.repeatCount == 0) {
                     tracker.pressed = true

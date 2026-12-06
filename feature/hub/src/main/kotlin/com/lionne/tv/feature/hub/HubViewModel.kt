@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lionne.tv.core.apps.AppsRepository
+import com.lionne.tv.core.apps.DeviceProfile
 import com.lionne.tv.core.apps.GameControllers
 import com.lionne.tv.core.apps.HomeLauncherToggle
 import com.lionne.tv.core.apps.InstalledApp
@@ -52,6 +53,10 @@ data class HubUiState(
     val controllers: List<String> = emptyList(),
     val failureCount: Int = 0,
     val reducedMotion: Boolean = false,
+    /** Fire TV : touche Menu pour Claire, pas de dictée ni de mode lanceur. */
+    val fireTv: Boolean = false,
+    val voiceAvailable: Boolean = false,
+    val lowPower: Boolean = false,
     val claire: ClaireUiState = ClaireUiState(),
     val notice: String? = null,
     val noticeId: Int = 0,
@@ -81,11 +86,14 @@ class HubViewModel(
     private val apps: AppsRepository,
     private val preferences: UiPreferences,
     private val launcher: HomeLauncherToggle,
+    private val device: DeviceProfile,
     private val versionName: String,
 ) : ViewModel() {
 
     private val claire = ClaireEngine()
-    private val _state = MutableStateFlow(HubUiState())
+    private val _state = MutableStateFlow(
+        HubUiState(fireTv = device.isFireTv, voiceAvailable = device.voiceInputAvailable, lowPower = device.isLowPower),
+    )
     val state: StateFlow<HubUiState> = _state.asStateFlow()
 
     private var installed: List<InstalledApp>? = null
@@ -297,7 +305,13 @@ class HubViewModel(
                 HubSection.VOD -> vodGroups(snapshot, favoriteIds)
                 HubSection.GAMING -> gamingGroups(hubApps.orEmpty(), controllers)
                 HubSection.APPS -> appGroups(hubApps)
-                HubSection.SETTINGS -> settingsGroups(settings, launcher.isEnabled, failures, versionName)
+                HubSection.SETTINGS -> settingsGroups(
+                    settings,
+                    launcher.isEnabled,
+                    failures,
+                    versionName,
+                    launcherAvailable = device.launcherModeAvailable,
+                )
             }
             // On reste dans la même catégorie (repérée par sa clé) si elle existe toujours.
             val wanted = preferredGroup ?: current.group?.key

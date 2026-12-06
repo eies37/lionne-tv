@@ -20,12 +20,24 @@ dump_ui() { # $1 = nom du fichier
   for _ in 1 2 3; do
     if adb shell uiautomator dump /sdcard/ui.xml 2>&1 | tee -a "$OUT/uiautomator.log" | grep -q "dumped to"; then
       adb shell cat /sdcard/ui.xml > "$OUT/$1"
+      echo "   [$1]"; focused "$1"
       return 0
     fi
     sleep 2
   done
   echo "" > "$OUT/$1"
   info "uiautomator dump impossible pour $1"
+}
+
+focused() { # $1 = fichier : élément qui a le focus (texte ou description)
+  python3 - "$OUT/$1" <<'PY2'
+import sys, xml.etree.ElementTree as ET
+try:
+    nodes = [n for n in ET.parse(sys.argv[1]).iter("node") if n.get("focused") == "true"]
+except Exception:
+    nodes = []
+print("      focus : " + (" | ".join((n.get("text") or n.get("content-desc") or n.get("class") or "?") for n in nodes) or "aucun"))
+PY2
 }
 
 expect() { # $1 = fichier, $2 = texte attendu, $3 = étape
@@ -64,12 +76,13 @@ shot 01-accueil
 # 2. OK sur la carte de devant : lecture du direct
 key KEYCODE_DPAD_CENTER 2
 dump_ui player.xml
-expect player.xml "EN DIRECT" "Lecteur"
+expect player.xml "changer de chaîne" "Lecteur (direct ouvert)"
 expect player.xml "Direct de test HLS" "Lecteur"
 
 # 3. Zapping vers la chaîne suivante
 key KEYCODE_DPAD_UP 2
 dump_ui zap.xml
+expect zap.xml "changer de chaîne" "Zapping (toujours dans le lecteur)"
 expect zap.xml "Direct de test Unified" "Zapping"
 
 # 4. Laisser la lecture tourner, puis chercher une erreur de lecture
@@ -90,6 +103,7 @@ key KEYCODE_DPAD_RIGHT 2
 shot 03-orbite
 key KEYCODE_DPAD_CENTER 2
 dump_ui orbit-play.xml
+expect orbit-play.xml "changer de chaîne" "Orbite (▶ puis OK ouvre le lecteur)"
 expect orbit-play.xml "Direct de test Unified" "Orbite (▶ puis OK)"
 key KEYCODE_BACK 3
 
@@ -104,6 +118,7 @@ expect vod-hub.xml "Big Buck Bunny" "Espace VOD (orbite)"
 shot 04-vod
 key KEYCODE_DPAD_CENTER 2
 dump_ui vod.xml
+expect vod.xml "lecture / pause" "Lecture VOD (lecteur ouvert)"
 expect vod.xml "Big Buck Bunny" "Lecture VOD"
 expect vod.xml "Films libres" "Lecture VOD"
 expect vod.xml " / " "Lecture VOD (position)"
@@ -167,11 +182,8 @@ expect gaming.xml "Cloud gaming" "Gaming Hub"
 expect gaming.xml "GeForce NOW" "Gaming Hub"
 shot 07-gaming
 
-# 10. Claire : bouton du menu (▼ ▼ ▼), demande écrite « mets tears », lecture du film
-key KEYCODE_DPAD_DOWN 1
-key KEYCODE_DPAD_DOWN 1
-key KEYCODE_DPAD_DOWN 1
-key KEYCODE_DPAD_CENTER 3
+# 10. Claire : touche Menu (≡) comme sur la télécommande Fire TV, demande écrite « mets tears »
+key KEYCODE_MENU 3
 dump_ui claire.xml
 expect claire.xml "Bonjour, je suis Claire" "Claire"
 expect claire.xml "Mets Big Buck Bunny" "Claire (suggestions)"
@@ -180,6 +192,7 @@ adb shell input text "mets%stears"
 sleep 1
 key KEYCODE_ENTER 3
 dump_ui claire-play.xml
+expect claire-play.xml "lecture / pause" "Claire (lecteur ouvert)"
 expect claire-play.xml "Tears of Steel" "Claire (« mets tears » lance le film)"
 shot 09-claire-lecture
 key KEYCODE_BACK 3
@@ -194,6 +207,8 @@ if grep -E "FATAL EXCEPTION|has died|ANR in com.lionne.tv" "$OUT/logcat.txt"; th
 else
   ok "Aucun plantage dans logcat"
 fi
+echo "--- Journal Clairine (focus, touches) ---"
+grep -E " Clairine *:" "$OUT/logcat.txt" | sed 's/^/   /' | head -80
 echo "--- Erreurs du lecteur (logcat) ---"
 grep -E "ExoPlayerImplInternal|PlaybackException" "$OUT/logcat.txt" | head -20 || true
 

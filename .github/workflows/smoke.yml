@@ -48,14 +48,19 @@ jobs:
       - name: Captures dans le journal
         if: always()
         run: |
-          for f in smoke-output/*.png; do
-            [ -f "$f" ] || continue
-            convert "$f" -resize 960x -quality 70 "${f%.png}.jpg" || continue
-            echo "=== CAPTURE $(basename "${f%.png}") ==="
-            base64 -w 0 "${f%.png}.jpg"
-            echo
-            echo "=== FIN ==="
-          done
+          python3 -m pip install --quiet --user --break-system-packages pillow || exit 0
+          python3 - <<'PY'
+          import base64, glob, io, os
+          from PIL import Image
+          for path in sorted(glob.glob("smoke-output/*.png")):
+              image = Image.open(path).convert("RGB")
+              image.thumbnail((960, 960))
+              buffer = io.BytesIO()
+              image.save(buffer, "JPEG", quality=70)
+              print("=== CAPTURE " + os.path.basename(path)[:-4] + " ===")
+              print(base64.b64encode(buffer.getvalue()).decode())
+              print("=== FIN ===")
+          PY
 
       - name: Captures et journaux
         if: always()

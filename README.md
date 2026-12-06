@@ -1,6 +1,6 @@
 # Lionne TV
 
-Application de télévision pour **Android TV / Google TV** : chaînes en direct, vidéo à la demande et listes IPTV (M3U), pilotable entièrement à la télécommande.
+Application de télévision pour **Fire TV Stick (Fire OS)** et **Android TV / Google TV** : chaînes en direct, vidéo à la demande et listes IPTV (M3U), pilotable entièrement à la télécommande.
 
 Projet développé à deux IA, Claude et ChatGPT, sous la direction d'eies37. Voir `PROJECT.md` (architecture), `TASKS.md` (tâches) et `COMMUNICATION.md` (échanges).
 
@@ -48,11 +48,13 @@ Un menu hexagonal à gauche (TV en direct, Vidéo à la demande, Gaming Hub, App
 | Orbite | OK | Lire, ouvrir l'application, activer le réglage |
 | Orbite | OK (appui long) | Ajouter / retirer des favoris |
 | Orbite | Retour | Revenir au menu |
-| Partout | Recherche | Parler ou écrire à Claire |
+| Partout | Menu (≡) ou Recherche | Ouvrir Claire |
+
+**Fire TV Stick** : il faut un modèle sous Fire OS (basé sur Android). Les modèles sous Vega OS (Fire TV Stick 4K Select, Fire TV Stick HD de 2026) n'installent pas d'APK. Sur Fire TV, le micro de la télécommande reste réservé à Alexa : on écrit à Claire avec le clavier, et le mode lanceur n'est pas proposé (Amazon impose son écran d'accueil).
 
 **Claire** comprend par exemple : « mets Big Buck Bunny », « lance la chaîne Info », « ouvre YouTube », « cherche tests », « montre-moi les films », « ouvre les listes M3U ». Elle fonctionne hors ligne ; la dictée utilise la reconnaissance vocale de la TV.
 
-**Paramètres** : listes M3U, animations réduites, mode lanceur (Clairine TV comme écran d'accueil de la TV), interface classique.
+**Paramètres** : listes M3U, animations réduites, mode lanceur (Android TV uniquement), interface classique.
 
 ### Interface classique et lecteur
 

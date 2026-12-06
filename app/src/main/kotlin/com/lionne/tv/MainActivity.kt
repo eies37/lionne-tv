@@ -79,6 +79,7 @@ private fun LionneNavigation(container: AppContainer, launcherMode: Boolean, hom
                 apps = container.apps,
                 preferences = container.uiPreferences,
                 launcher = container.launcherToggle,
+                device = container.device,
                 versionName = container.versionName,
             )
         }

@@ -217,8 +217,9 @@ fun settingsGroups(
     launcherEnabled: Boolean,
     failures: List<SourceFailure>,
     versionName: String,
+    launcherAvailable: Boolean = true,
 ): List<HubGroup> {
-    val items = listOf(
+    val items = listOfNotNull(
         HubItem(
             key = "settings:playlists",
             title = "Listes M3U",
@@ -237,7 +238,8 @@ fun settingsGroups(
             actionLabel = "Changer",
             action = HubAction.ToggleReducedMotion,
         ),
-        HubItem(
+        // Fire TV : Amazon bloque les écrans d'accueil tiers, l'option n'est pas proposée.
+        if (!launcherAvailable) null else HubItem(
             key = "settings:launcher",
             title = "Lanceur par défaut",
             kicker = "Écran d'accueil",
