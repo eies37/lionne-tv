@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
@@ -161,7 +162,9 @@ private fun HomeContent(
         }
     }
 
-    Box(Modifier.fillMaxSize().background(brand.background)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(brand.background)) {
+    val compact = maxWidth < 800.dp || maxHeight < 450.dp
+    val inset = if (compact) 16.dp else 40.dp
     Canvas(Modifier.fillMaxSize()) {
         drawRect(Brush.radialGradient(listOf(brand.primary.copy(alpha = 0.18f), Color.Transparent), center = Offset(size.width * 0.18f, size.height * 0.08f), radius = size.width * 0.70f))
         drawRect(Brush.radialGradient(listOf(brand.accent.copy(alpha = 0.09f), Color.Transparent), center = Offset(size.width * 0.90f, size.height * 0.45f), radius = size.width * 0.45f))
@@ -174,14 +177,14 @@ private fun HomeContent(
     }
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ClaireOrb(previewState, animate, modeIndex == 2 && !lowMemory, modeIndex == 3 && lowMemory)
+                ClaireOrb(previewState, animate, modeIndex == 2 && !lowMemory, modeIndex == 3 && lowMemory, if (compact) 40 else 60)
                 Column {
-                    Text(brand.appName, style = MaterialTheme.typography.headlineMedium, color = brand.primary)
+                    Text(brand.appName, style = MaterialTheme.typography.titleLarge, color = brand.primary)
                     Text(if (previewState == 0) "Claire · non connectée" else "Claire · aperçu visuel", style = MaterialTheme.typography.labelMedium, color = brand.onSurfaceMuted)
                 }
             }
@@ -190,34 +193,16 @@ private fun HomeContent(
                 Text(Build.MODEL + " · " + PERFORMANCE_MODES[modeIndex], style = MaterialTheme.typography.labelSmall, color = brand.onSurfaceMuted)
             }
         }
-        LazyRow(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 48.dp)
-                .background(Brush.horizontalGradient(listOf(brand.surface.copy(alpha = 0.96f), brand.background.copy(alpha = 0.80f))), RoundedCornerShape(18.dp))
-                .border(1.dp, brand.primary.copy(alpha = 0.28f), RoundedCornerShape(18.dp))
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            item {
-                Button(onClick = { gamingPanel = false; appsPanel = false; displayPanel = false }) {
-                    Text(if (!gamingPanel && !appsPanel && !displayPanel) "● Média" else "Média")
-                }
-            }
-            item {
-                Button(onClick = { gamingPanel = true; appsPanel = false; displayPanel = false }) {
-                    Text(if (gamingPanel) "● Gaming" else "Gaming")
-                }
-            }
-            item {
-                Button(onClick = { appsPanel = true; gamingPanel = false; displayPanel = false }) {
-                    Text(if (appsPanel) "● Applications" else "Applications")
-                }
-            }
-            item {
-                Button(onClick = { displayPanel = true; appsPanel = false; gamingPanel = false }) {
-                    Text(if (displayPanel) "● Affichage" else "Affichage")
-                }
-            }
-            item { Button(onClick = onSettings) { Text("Paramètres") } }
+            NavTile("Média", "● Média", 0, !gamingPanel && !appsPanel && !displayPanel, Modifier.weight(1f)) { gamingPanel = false; appsPanel = false; displayPanel = false }
+            NavTile("Gaming", "● Gaming", 1, gamingPanel, Modifier.weight(1f)) { gamingPanel = true; appsPanel = false; displayPanel = false }
+            NavTile("Applications", "● Applications", 2, appsPanel, Modifier.weight(1.25f)) { appsPanel = true; gamingPanel = false; displayPanel = false }
+            NavTile("Affichage", "● Affichage", 3, displayPanel, Modifier.weight(1f)) { displayPanel = true; appsPanel = false; gamingPanel = false }
+            NavTile("Paramètres", "Paramètres", 4, false, Modifier.weight(1.2f), onSettings)
         }
         if (displayPanel) {
             Column(
@@ -249,26 +234,24 @@ private fun HomeContent(
                 }
             }
         }
-        if (!displayPanel && !appsPanel && !gamingPanel) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("MÉDIATHÈQUE", style = MaterialTheme.typography.titleMedium, color = brand.primary)
-                Text("Accueil · Clairine", style = MaterialTheme.typography.labelMedium, color = brand.onSurfaceMuted)
+        if (!displayPanel && !appsPanel && !gamingPanel && targetId != null) {
+            val preview = focusedEntry ?: state.rows.first { it.key == targetRowKey }.items.first { it.entry.id == targetId }.entry
+            if (compact) {
+                SelectionPreview(preview, true)
+            } else {
+                Row(Modifier.fillMaxWidth().padding(horizontal = inset), verticalAlignment = Alignment.CenterVertically) {
+                    Text("MÉDIATHÈQUE", style = MaterialTheme.typography.labelMedium, color = brand.primary)
+                    Spacer(Modifier.weight(1f))
+                    Text("Accueil · Clairine", style = MaterialTheme.typography.labelMedium, color = brand.onSurfaceMuted)
+                }
+                SelectionPreview(preview, false)
             }
-        }
-        if (targetId != null && !displayPanel && !appsPanel && !gamingPanel) {
-            val preview = focusedEntry ?: state.rows.first { it.key == targetRowKey }
-                .items.first { it.entry.id == targetId }.entry
-            SelectionPreview(preview)
         }
         if (gamingPanel) {
             GamingHub(onOpenWeb = { gamingUrl = it }, onClose = { gamingPanel = false })
         } else if (appsPanel) {
             InstalledAppsPanel { appsPanel = false }
-        } else {
+        } else if (!displayPanel) {
             CatalogRows(state, listState, targetId, targetRowKey, focusTarget, viewModel, onPlay) { entry, isTarget ->
                 focusedEntry = entry
                 if (isTarget) targetFocused = true
@@ -285,6 +268,35 @@ private fun HomeContent(
             withFrameNanos { }
             if (targetFocused) return@LaunchedEffect
             runCatching { focusTarget.requestFocus() }
+        }
+    }
+}
+
+@Composable
+private fun NavTile(label: String, selectedLabel: String, symbol: Int, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val brand = LocalBrand.current
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(10.dp)
+    Button(
+        onClick = onClick,
+        modifier = modifier.onFocusChanged { focused = it.isFocused }
+            .border(if (focused) 2.dp else 1.dp, brand.primary.copy(alpha = if (focused || selected) 0.95f else 0.20f), shape),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Canvas(Modifier.size(15.dp)) {
+                val ink = Color(0xFF67C9FF)
+                val w = size.width
+                val h = size.height
+                val stroke = 1.5.dp.toPx()
+                when (symbol) {
+                    0 -> { drawRoundRect(ink, style = Stroke(stroke)); drawLine(ink, Offset(w*.4f,h*.3f), Offset(w*.7f,h*.5f), stroke); drawLine(ink, Offset(w*.7f,h*.5f), Offset(w*.4f,h*.7f), stroke) }
+                    1 -> { drawOval(ink, style = Stroke(stroke)); drawLine(ink, Offset(w*.2f,h*.5f), Offset(w*.5f,h*.5f), stroke); drawLine(ink, Offset(w*.35f,h*.3f), Offset(w*.35f,h*.7f), stroke); drawCircle(ink, stroke, Offset(w*.75f,h*.5f)) }
+                    2 -> { for (x in 0..1) for (y in 0..1) drawRect(ink, Offset(x*w*.55f,y*h*.55f), Size(w*.42f,h*.42f), style = Stroke(stroke)) }
+                    3 -> { drawRect(ink, size = Size(w,h*.75f), style = Stroke(stroke)); drawLine(ink, Offset(w*.25f,h*.95f), Offset(w*.75f,h*.95f), stroke) }
+                    else -> { drawCircle(ink, w*.38f, style = Stroke(stroke)); drawCircle(ink, w*.13f, style = Stroke(stroke)); repeat(8) { val a = it*PI.toFloat()/4; val d = Offset(kotlin.math.cos(a), sin(a)); drawLine(ink, center+d*w*.38f, center+d*w*.49f, stroke) } }
+                }
+            }
+            Text(if (selected) selectedLabel else label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -364,16 +376,16 @@ private fun CatalogRows(
 }
 
 @Composable
-private fun SelectionPreview(entry: MediaEntry) {
+private fun SelectionPreview(entry: MediaEntry, compact: Boolean) {
     val brand = LocalBrand.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 48.dp)
-            .height(132.dp)
+            .padding(horizontal = if (compact) 16.dp else 40.dp)
+            .height(if (compact) 56.dp else 110.dp)
             .background(Brush.horizontalGradient(listOf(brand.surface, brand.background)), RoundedCornerShape(14.dp))
             .border(1.dp, brand.primary.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = if (compact) 4.dp else 10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         val type = if (entry.type == ContentType.LIVE) "En direct" else "À la demande"
@@ -386,11 +398,11 @@ private fun SelectionPreview(entry: MediaEntry) {
         )
         Text(
             text = entry.title,
-            style = MaterialTheme.typography.headlineMedium,
+            style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        entry.description?.takeIf { it.isNotBlank() }?.let { description ->
+        entry.description?.takeIf { !compact && it.isNotBlank() }?.let { description ->
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodyMedium,
@@ -408,7 +420,7 @@ private val CLAIRE_COLORS = listOf(0xFF3675FF, 0xFF00DFFF, 0xFFA855F7, 0xFFFFFFF
 
 /** Prévisualisation locale des états, sans simuler une connexion IA ou microphone. */
 @Composable
-private fun ClaireOrb(state: Int, animate: Boolean, enhanced: Boolean, lightweight: Boolean) {
+private fun ClaireOrb(state: Int, animate: Boolean, enhanced: Boolean, lightweight: Boolean, diameter: Int = 80) {
     val target = Color(CLAIRE_COLORS[state])
     var color by remember { mutableStateOf(target) }
     var phase by remember { mutableStateOf(0f) }
@@ -434,7 +446,7 @@ private fun ClaireOrb(state: Int, animate: Boolean, enhanced: Boolean, lightweig
             }
         }
     }
-    Canvas(Modifier.size(80.dp)) {
+    Canvas(Modifier.size(diameter.dp)) {
         val radius = size.minDimension / 2f
         val wave = if (animate && state != 7) sin(phase) else 0f
         val pulse = 0.72f + 0.045f * wave
