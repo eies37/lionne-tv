@@ -433,6 +433,10 @@ private data class LaunchableApp(val label: String, val component: ComponentName
 private fun InstalledAppsPanel(onClose: () -> Unit) {
     val context = LocalContext.current
     val pm = context.packageManager
+    val prefs = remember(context) { context.getSharedPreferences("clairine_apps", Context.MODE_PRIVATE) }
+    var favorites by remember { mutableStateOf(prefs.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()) }
+    var favoritesOnly by rememberSaveable { mutableStateOf(false) }
+    var editFavorites by rememberSaveable { mutableStateOf(false) }
     var apps by remember { mutableStateOf<List<LaunchableApp>?>(null) }
     var refresh by remember { mutableStateOf(0) }
     LaunchedEffect(refresh) {
@@ -449,24 +453,34 @@ private fun InstalledAppsPanel(onClose: () -> Unit) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Mes applications", style = MaterialTheme.typography.headlineMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { favoritesOnly = !favoritesOnly; editFavorites = false }) { Text(if (favoritesOnly) "Toutes" else "Favoris") }
+                Button(onClick = { editFavorites = !editFavorites; favoritesOnly = false }) { Text(if (editFavorites) "Terminer" else "Modifier") }
                 Button(onClick = { refresh++ }) { Text("Actualiser") }
                 Button(onClick = onClose) { Text("Retour") }
             }
         }
-        val current = apps
+        if (editFavorites) Text("Sélectionnez une application pour ajouter ou retirer son favori.")
+        val current = apps?.filter { !favoritesOnly || it.component.packageName in favorites }
+            ?.sortedWith(compareByDescending<LaunchableApp> { it.component.packageName in favorites }.thenBy { it.label.lowercase() })
         if (current == null) {
             Text("Recherche des applications…")
         } else if (current.isEmpty()) {
-            Text("Aucune application accessible.")
+            Text(if (favoritesOnly) "Aucun favori. Utilisez Modifier pour en ajouter." else "Aucune application accessible.")
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
                 items(current.chunked(4)) { group ->
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         group.forEach { app ->
                             Button(onClick = {
-                                runCatching {
-                                    context.startActivity(Intent(Intent.ACTION_MAIN).setComponent(app.component).addCategory(Intent.CATEGORY_LAUNCHER))
-                                }.onFailure { Toast.makeText(context, "Impossible de lancer " + app.label, Toast.LENGTH_SHORT).show() }
+                                if (editFavorites) {
+                                    val id = app.component.packageName
+                                    favorites = if (id in favorites) favorites - id else favorites + id
+                                    prefs.edit().putStringSet("favorites", favorites).apply()
+                                } else {
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_MAIN).setComponent(app.component).addCategory(Intent.CATEGORY_LAUNCHER))
+                                    }.onFailure { Toast.makeText(context, "Impossible de lancer " + app.label, Toast.LENGTH_SHORT).show() }
+                                }
                             }, modifier = Modifier.width(164.dp)) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 8.dp)) {
                                     val icon = remember(app.component) {
@@ -479,7 +493,7 @@ private fun InstalledAppsPanel(onClose: () -> Unit) {
                                         }.getOrNull()
                                     }
                                     if (icon != null) Image(icon, contentDescription = null, modifier = Modifier.size(44.dp))
-                                    Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text((if (app.component.packageName in favorites) "★ " else "") + app.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
