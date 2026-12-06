@@ -50,7 +50,7 @@ adb logcat -c
 adb shell am start -W -n com.lionne.tv/.MainActivity
 sleep 15
 dump_ui home.xml
-expect home.xml "Lionne TV" "Accueil"
+expect home.xml "Clairine TV" "Accueil"
 expect home.xml "En direct · Tests" "Accueil"
 expect home.xml "Direct de test HLS" "Accueil"
 adb shell screencap -p /sdcard/home.png && adb pull /sdcard/home.png "$OUT/home.png" >/dev/null
@@ -110,13 +110,23 @@ expect vod-pause.xml "En pause" "Pause VOD"
 adb shell input keyevent KEYCODE_BACK
 sleep 3
 
-# 7. Paramètres : ouvrir, ouvrir la boîte d'ajout, l'annuler, revenir
-adb shell input keyevent KEYCODE_DPAD_UP
-sleep 1
-adb shell input keyevent KEYCODE_DPAD_UP
-sleep 1
+# 7. Paramètres : cibler le bouton réel de la nouvelle barre.
 dump_ui focus-header.xml
-adb shell input keyevent KEYCODE_DPAD_CENTER
+expect focus-header.xml "Settings" "Navigation"
+bounds=$(python3 - "$OUT/focus-header.xml" <<'PY'
+import sys, re, xml.etree.ElementTree as ET
+for node in ET.parse(sys.argv[1]).iter("node"):
+    if node.get("text") == "Settings":
+        x1,y1,x2,y2 = map(int,re.findall(r"\d+",node.get("bounds","")))
+        print((x1+x2)//2,(y1+y2)//2)
+        break
+PY
+)
+if [ -n "$bounds" ]; then
+  adb shell input tap $bounds
+else
+  ko "Bouton Settings introuvable"
+fi
 sleep 2
 dump_ui settings.xml
 expect settings.xml "Listes M3U" "Paramètres"
