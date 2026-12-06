@@ -1,6 +1,17 @@
 package com.lionne.tv.feature.home
 
+import android.app.ActivityManager
+import android.content.Context
+import android.os.Build
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.delay
+import kotlin.math.sin
+import kotlin.math.PI
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.geometry.Offset
@@ -84,6 +95,29 @@ private fun HomeContent(
     onSettings: () -> Unit,
 ) {
     val brand = LocalBrand.current
+    val context = LocalContext.current
+    val preferences = remember(context) { context.getSharedPreferences("clairine_display", Context.MODE_PRIVATE) }
+    val manager = remember(context) { context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager }
+    val lowMemory = remember(manager) { manager.isLowRamDevice || ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) }.totalMem < 1500L * 1024 * 1024 }
+    var modeIndex by rememberSaveable { mutableStateOf(preferences.getInt("mode", 3).coerceIn(0, 4)) }
+    var customMotion by rememberSaveable { mutableStateOf(preferences.getBoolean("motion", false)) }
+    var memoryPressure by remember { mutableStateOf(false) }
+    var displayPanel by rememberSaveable { mutableStateOf(false) }
+    var previewState by rememberSaveable { mutableStateOf(0) }
+    LaunchedEffect(modeIndex) {
+        while (modeIndex == 3) {
+            val info = ActivityManager.MemoryInfo()
+            manager.getMemoryInfo(info)
+            memoryPressure = info.lowMemory
+            delay(5000)
+        }
+    }
+    val animate = when (modeIndex) {
+        0 -> false
+        1, 2 -> true
+        3 -> !lowMemory && !memoryPressure
+        else -> customMotion
+    }
     var focusedEntry by remember { mutableStateOf<MediaEntry?>(null) }
     val focusTarget = remember { FocusRequester() }
     var targetFocused by remember { mutableStateOf(false) }
@@ -108,15 +142,48 @@ private fun HomeContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ClaireOrb()
+                ClaireOrb(previewState, animate, modeIndex == 2 && !lowMemory)
                 Column {
                     Text(brand.appName, style = MaterialTheme.typography.titleLarge, color = brand.primary)
-                    Text("Claire · non connectée", style = MaterialTheme.typography.labelMedium, color = brand.onSurfaceMuted)
+                    Text(if (previewState == 0) "Claire · non connectée" else "Claire · aperçu visuel", style = MaterialTheme.typography.labelMedium, color = brand.onSurfaceMuted)
                 }
             }
-            Button(onClick = onSettings) { Text("Paramètres") }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = { displayPanel = !displayPanel }) { Text("Affichage") }
+                Button(onClick = onSettings) { Text("Paramètres") }
+            }
         }
-        if (targetId != null) {
+        if (displayPanel) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 48.dp)
+                    .background(brand.surface, RoundedCornerShape(14.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Performances · " + Build.MODEL, style = MaterialTheme.typography.titleMedium)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(PERFORMANCE_MODES.size) { index ->
+                        Button(onClick = {
+                            modeIndex = index
+                            preferences.edit().putInt("mode", index).apply()
+                        }) { Text((if (modeIndex == index) "✓ " else "") + PERFORMANCE_MODES[index]) }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (modeIndex == 4) {
+                        Button(onClick = {
+                            customMotion = !customMotion
+                            preferences.edit().putBoolean("motion", customMotion).apply()
+                        }) { Text(if (customMotion) "Animations : oui" else "Animations : non") }
+                    }
+                    Button(onClick = { previewState = (previewState + 1) % CLAIRE_STATES.size }) {
+                        Text("Tester Claire : " + CLAIRE_STATES[previewState])
+                    }
+                    Button(onClick = { previewState = 0; displayPanel = false }) { Text("Fermer") }
+                }
+            }
+        }
+        if (targetId != null && !displayPanel) {
             val preview = focusedEntry ?: state.rows.first { it.key == targetRowKey }
                 .items.first { it.entry.id == targetId }.entry
             SelectionPreview(preview)
@@ -220,7 +287,8 @@ private fun SelectionPreview(entry: MediaEntry) {
             .fillMaxWidth()
             .padding(horizontal = 48.dp)
             .height(132.dp)
-            .background(brand.surface, RoundedCornerShape(14.dp))
+            .background(Brush.horizontalGradient(listOf(brand.surface, brand.background)), RoundedCornerShape(14.dp))
+            .border(1.dp, brand.primary.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -250,17 +318,35 @@ private fun SelectionPreview(entry: MediaEntry) {
     }
 }
 
-/** Sphère légère : aucun moteur 3D ni animation permanente sur les appareils modestes. */
+private val PERFORMANCE_MODES = listOf("Ultra léger", "Équilibré", "Ultra graphique", "Intelligent", "Personnalisé")
+private val CLAIRE_STATES = listOf("Repos", "Écoute", "Réflexion", "Conversation", "Succès", "Alerte", "Erreur", "Privé")
+private val CLAIRE_COLORS = listOf(0xFF3675FF, 0xFF00DFFF, 0xFFA855F7, 0xFFFFFFFF, 0xFF22C55E, 0xFFFF9900, 0xFFFF304F, 0xFF8492A6)
+
+/** Prévisualisation locale des états, sans simuler une connexion IA ou microphone. */
 @Composable
-private fun ClaireOrb() {
-    val color = LocalBrand.current.primary
+private fun ClaireOrb(state: Int, animate: Boolean, enhanced: Boolean) {
+    val color = Color(CLAIRE_COLORS[state])
+    var phase by remember { mutableStateOf(0f) }
+    LaunchedEffect(animate, state, enhanced) {
+        phase = 0f
+        while (animate && state != 7) {
+            delay(if (enhanced) 33L else 66L)
+            phase = (phase + 0.08f) % (2 * PI.toFloat())
+        }
+    }
     Canvas(Modifier.size(44.dp)) {
         val radius = size.minDimension / 2f
+        val pulse = 0.72f + 0.06f * sin(phase)
         drawCircle(brush = Brush.radialGradient(listOf(color.copy(alpha = 0.65f), Color.Transparent), center = center, radius = radius))
-        drawCircle(color, radius * 0.72f, style = Stroke(width = 1.5.dp.toPx()))
+        drawCircle(color, radius * pulse, style = Stroke(width = 1.5.dp.toPx()))
         drawCircle(color.copy(alpha = 0.5f), radius * 0.92f, style = Stroke(width = 1.dp.toPx()))
         drawCircle(Color.White, radius * 0.24f)
-        drawLine(color.copy(alpha = 0.7f), Offset(center.x - radius * 0.7f, center.y), Offset(center.x + radius * 0.7f, center.y), strokeWidth = 1.dp.toPx())
+        if (enhanced) {
+            repeat(6) { i ->
+                val angle = phase + i * PI.toFloat() / 3
+                drawCircle(color, 1.5.dp.toPx(), Offset(center.x + radius * 0.8f * kotlin.math.cos(angle), center.y + radius * 0.8f * sin(angle)))
+            }
+        }
     }
 }
 
