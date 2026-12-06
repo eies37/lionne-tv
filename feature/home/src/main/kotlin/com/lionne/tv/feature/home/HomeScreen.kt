@@ -1,6 +1,12 @@
 package com.lionne.tv.feature.home
 
 import android.app.ActivityManager
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.webkit.WebChromeClient
+import android.webkit.CookieManager
+import android.view.View
+import androidx.compose.ui.viewinterop.AndroidView
 import android.content.Intent
 import android.content.ComponentName
 import android.graphics.Bitmap
@@ -114,6 +120,12 @@ private fun HomeContent(
     var modeIndex by rememberSaveable { mutableStateOf(preferences.getInt("mode", 3).coerceIn(0, 4)) }
     var customMotion by rememberSaveable { mutableStateOf(preferences.getBoolean("motion", false)) }
     var memoryPressure by remember { mutableStateOf(false) }
+    var gamingUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    val activeGamingUrl = gamingUrl
+    if (activeGamingUrl != null) {
+        GamingBrowser(activeGamingUrl) { gamingUrl = null }
+        return
+    }
     var gamingPanel by rememberSaveable { mutableStateOf(false) }
     var appsPanel by rememberSaveable { mutableStateOf(false) }
     var displayPanel by rememberSaveable { mutableStateOf(false) }
@@ -215,7 +227,7 @@ private fun HomeContent(
             SelectionPreview(preview)
         }
         if (gamingPanel) {
-            GamingHub { gamingPanel = false }
+            GamingHub(onOpenWeb = { gamingUrl = it }, onClose = { gamingPanel = false })
         } else if (appsPanel) {
             InstalledAppsPanel { appsPanel = false }
         } else {
@@ -512,7 +524,7 @@ private fun InstalledAppsPanel(onClose: () -> Unit) {
 private data class GamingService(val name: String, val url: String?, val packages: List<String>, val note: String)
 
 @Composable
-private fun GamingHub(onClose: () -> Unit) {
+private fun GamingHub(onOpenWeb: (String) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val pm = context.packageManager
     val services = remember {
@@ -535,8 +547,10 @@ private fun GamingHub(onClose: () -> Unit) {
                     val launch = service.packages.firstNotNullOfOrNull { pkg ->
                         pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)
                     }
-                    val intent = launch?.apply { flags = 0 } ?: service.url?.let { Intent(Intent.ACTION_VIEW, android.net.Uri.parse(it)) }
-                    if (intent == null) {
+                    val intent = launch?.apply { flags = 0 }
+                    if (intent == null && service.url != null) {
+                        onOpenWeb(service.url)
+                    } else if (intent == null) {
                         Toast.makeText(context, "Installez " + service.name + " sur un appareil compatible.", Toast.LENGTH_LONG).show()
                     } else {
                         runCatching { context.startActivity(intent) }.onFailure {
@@ -551,5 +565,48 @@ private fun GamingHub(onClose: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+
+/** Navigateur expérimental : la compatibilité des services reste à tester sur Fire OS. */
+@Composable
+private fun GamingBrowser(url: String, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val web = remember(url) {
+        WebView(context).apply {
+            setBackgroundColor(android.graphics.Color.BLACK)
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            CookieManager.getInstance().setAcceptCookie(true)
+            webViewClient = WebViewClient()
+            webChromeClient = WebChromeClient()
+            isFocusable = true
+            isFocusableInTouchMode = true
+            loadUrl(url)
+        }
+    }
+    DisposableEffect(web) {
+        onDispose {
+            CookieManager.getInstance().flush()
+            web.stopLoading()
+            web.destroy()
+        }
+    }
+    Column(Modifier.fillMaxSize().background(Color.Black)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = onClose) { Text("Gaming Hub") }
+            Button(onClick = { web.reload() }) { Text("Actualiser") }
+            Button(onClick = {
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(web.url ?: url))) }
+                    .onFailure { Toast.makeText(context, "Navigateur indisponible", Toast.LENGTH_SHORT).show() }
+            }) { Text("Navigateur externe") }
+        }
+        AndroidView(factory = { web }, modifier = Modifier.fillMaxSize())
     }
 }
