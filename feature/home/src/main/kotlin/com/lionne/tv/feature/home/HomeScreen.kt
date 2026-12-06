@@ -1,6 +1,10 @@
 package com.lionne.tv.feature.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,7 +56,7 @@ fun HomeScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(Brush.linearGradient(listOf(Color(0xFF080D29), Color(0xFF123B61), Color(0xFF25154D), Color(0xFF071A32)))),
     ) {
         when (val current = state) {
             HomeUiState.Loading -> Text(
@@ -97,17 +101,42 @@ private fun HomeContent(
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(brand.appName, style = MaterialTheme.typography.titleLarge, color = brand.primary)
+            Column {
+                Text("Clairine TV", style = MaterialTheme.typography.titleLarge, color = Color(0xFF8DEEFF))
+                Text("Powered by Claire", style = MaterialTheme.typography.labelSmall, color = Color(0xFFB8D7F5))
+            }
             Button(onClick = onSettings) { Text("Paramètres") }
         }
         if (targetId != null) {
             val preview = focusedEntry ?: state.rows.first { it.key == targetRowKey }
                 .items.first { it.entry.id == targetId }.entry
-            SelectionPreview(preview)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier.width(124.dp)
+                        .background(Brush.radialGradient(listOf(Color(0xFF4156B8), Color(0xFF101D40))), RoundedCornerShape(18.dp))
+                        .border(1.dp, Color(0xFF7BE8FF), RoundedCornerShape(18.dp))
+                        .padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        modifier = Modifier.width(58.dp).height(58.dp)
+                            .background(Brush.radialGradient(listOf(Color.White, Color(0xFF48DFFF), Color(0xFF6550D8), Color(0xFF18254B))), RoundedCornerShape(50)),
+                    )
+                    Text("Claire", color = Color(0xFF8DEEFF), style = MaterialTheme.typography.titleMedium)
+                    Text("Que regarder ?", style = MaterialTheme.typography.labelSmall)
+                }
+                Box(modifier = Modifier.weight(1f)) { SelectionPreview(preview, onPlay = {
+                    viewModel.rememberPosition(preview.id, listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+                    onPlay(preview)
+                }) }
+            }
         }
         CatalogRows(state, listState, targetId, targetRowKey, focusTarget, viewModel, onPlay) { entry, isTarget ->
             focusedEntry = entry
@@ -201,14 +230,14 @@ private fun CatalogRows(
 }
 
 @Composable
-private fun SelectionPreview(entry: MediaEntry) {
+private fun SelectionPreview(entry: MediaEntry, onPlay: () -> Unit) {
     val brand = LocalBrand.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 48.dp)
-            .height(132.dp)
-            .background(brand.surface, RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp)
+            .background(Brush.linearGradient(listOf(Color(0xFF142A50), Color(0xFF30346C), Color(0xFF123E58))), RoundedCornerShape(20.dp))
+            .border(1.dp, Color(0xFF72CFEF), RoundedCornerShape(20.dp))
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -235,6 +264,7 @@ private fun SelectionPreview(entry: MediaEntry) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        Button(onClick = onPlay) { Text("Regarder") }
     }
 }
 
