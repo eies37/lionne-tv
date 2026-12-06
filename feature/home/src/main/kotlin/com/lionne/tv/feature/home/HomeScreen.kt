@@ -174,12 +174,38 @@ private fun HomeContent(
                     Text(if (previewState == 0) "Claire · non connectée" else "Claire · aperçu visuel", style = MaterialTheme.typography.labelMedium, color = brand.onSurfaceMuted)
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = { gamingPanel = !gamingPanel; appsPanel = false; displayPanel = false }) { Text(if (gamingPanel) "Média" else "Gaming") }
-                Button(onClick = { appsPanel = !appsPanel; displayPanel = false; gamingPanel = false }) { Text(if (appsPanel) "Média" else "Applications") }
-                Button(onClick = { displayPanel = !displayPanel; appsPanel = false; gamingPanel = false }) { Text("Affichage") }
-                Button(onClick = onSettings) { Text("Paramètres") }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("ESPACE CLAIRINE", style = MaterialTheme.typography.labelMedium, color = brand.primary)
+                Text(Build.MODEL + " · " + PERFORMANCE_MODES[modeIndex], style = MaterialTheme.typography.labelSmall, color = brand.onSurfaceMuted)
             }
+        }
+        LazyRow(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 48.dp)
+                .background(brand.surface.copy(alpha = 0.75f), RoundedCornerShape(18.dp))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Button(onClick = { gamingPanel = false; appsPanel = false; displayPanel = false }) {
+                    Text(if (!gamingPanel && !appsPanel && !displayPanel) "● Média" else "Média")
+                }
+            }
+            item {
+                Button(onClick = { gamingPanel = true; appsPanel = false; displayPanel = false }) {
+                    Text(if (gamingPanel) "● Gaming" else "Gaming")
+                }
+            }
+            item {
+                Button(onClick = { appsPanel = true; gamingPanel = false; displayPanel = false }) {
+                    Text(if (appsPanel) "● Applications" else "Applications")
+                }
+            }
+            item {
+                Button(onClick = { displayPanel = true; appsPanel = false; gamingPanel = false }) {
+                    Text(if (displayPanel) "● Affichage" else "Affichage")
+                }
+            }
+            item { Button(onClick = onSettings) { Text("Paramètres") } }
         }
         if (displayPanel) {
             Column(
@@ -394,7 +420,7 @@ private fun ClaireOrb(state: Int, animate: Boolean, enhanced: Boolean, lightweig
             }
         }
     }
-    Canvas(Modifier.size(64.dp)) {
+    Canvas(Modifier.size(80.dp)) {
         val radius = size.minDimension / 2f
         val wave = if (animate && state != 7) sin(phase) else 0f
         val pulse = 0.72f + 0.045f * wave
