@@ -573,6 +573,7 @@ private fun GamingHub(onOpenWeb: (String) -> Unit, onClose: () -> Unit) {
 @Composable
 private fun GamingBrowser(url: String, onClose: () -> Unit) {
     val context = LocalContext.current
+    var fullscreen by rememberSaveable { mutableStateOf(false) }
     val web = remember(url) {
         WebView(context).apply {
             setBackgroundColor(android.graphics.Color.BLACK)
@@ -598,9 +599,26 @@ private fun GamingBrowser(url: String, onClose: () -> Unit) {
             web.destroy()
         }
     }
+    DisposableEffect(web, fullscreen) {
+        web.setOnKeyListener { _, key, event ->
+            if (key == android.view.KeyEvent.KEYCODE_BACK && event.action == android.view.KeyEvent.ACTION_UP) {
+                if (fullscreen) fullscreen = false else if (web.canGoBack()) web.goBack() else onClose()
+                true
+            } else key == android.view.KeyEvent.KEYCODE_BACK
+        }
+        val activity = context as? android.app.Activity
+        val decor = activity?.window?.decorView
+        val previous = decor?.systemUiVisibility ?: 0
+        if (fullscreen) {
+            decor?.systemUiVisibility = previous or 5894
+            web.requestFocus()
+        }
+        onDispose { decor?.systemUiVisibility = previous }
+    }
     Column(Modifier.fillMaxSize().background(Color.Black)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (!fullscreen) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = onClose) { Text("Gaming Hub") }
+            Button(onClick = { fullscreen = true }) { Text("Plein écran") }
             Button(onClick = { web.reload() }) { Text("Actualiser") }
             Button(onClick = {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(web.url ?: url))) }
