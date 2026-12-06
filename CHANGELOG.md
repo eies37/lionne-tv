@@ -8,6 +8,8 @@ Chaque entrée indique l'auteur (Claude, ChatGPT ou eies37) et l'ID de tâche.
 ## [Non publié]
 
 ### Ajouté
+- Animation Claire : halo respirant, anneau en rotation lente, interpolation des couleurs sur 400 ms et rythme selon l'état prévisualisé. Mode privé et animations désactivées : rendu fixe sans particules. (ChatGPT, T-007)
+
 - Panneau Affichage : cinq profils persistants, détection du modèle et de la RAM faible, surveillance de la pression mémoire en mode intelligent, réglage des animations et aperçu manuel des huit états colorés de Claire. Bandeau de sélection avec dégradé et contour holographique. (ChatGPT, T-007)
 
 - Première identité Clairine TV : palette cyan/violet, icône et bannière sphériques, sphère Claire statique sur l’accueil. Aucun service IA connecté à ce stade. Identifiant Android historique conservé pour la compatibilité des mises à jour. (ChatGPT, T-007/T-012)
