@@ -526,16 +526,21 @@ private fun InstalledAppsPanel(onClose: () -> Unit) {
                 .sortedBy { it.label.lowercase() }
         }
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val brand = LocalBrand.current
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val compact = maxWidth < 800.dp
+    val inset = if (compact) 16.dp else 40.dp
+    val columns = if (compact) 3 else 5
+    Column(Modifier.fillMaxSize().padding(horizontal = inset, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Mes applications", style = MaterialTheme.typography.headlineMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { favoritesOnly = !favoritesOnly; editFavorites = false }) { Text(if (favoritesOnly) "Toutes" else "Favoris") }
-                Button(onClick = { editFavorites = !editFavorites; favoritesOnly = false }) { Text(if (editFavorites) "Terminer" else "Modifier") }
-                Button(onClick = { refresh++ }) { Text("Actualiser") }
-                Button(onClick = onClose) { Text("Retour") }
-            }
+            Text("Mes applications", style = MaterialTheme.typography.titleLarge, color = brand.primary)
         }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { Button(onClick = { favoritesOnly = !favoritesOnly; editFavorites = false }) { Text(if (favoritesOnly) "Toutes" else "Favoris") } }
+                item { Button(onClick = { editFavorites = !editFavorites; favoritesOnly = false }) { Text(if (editFavorites) "Terminer" else "Modifier") } }
+                item { Button(onClick = { refresh++ }) { Text("Actualiser") } }
+                item { Button(onClick = onClose) { Text("Retour") } }
+            }
         if (editFavorites) Text("Sélectionnez une application pour ajouter ou retirer son favori.")
         val current = apps?.filter { !favoritesOnly || it.component.packageName in favorites }
             ?.sortedWith(compareByDescending<LaunchableApp> { it.component.packageName in favorites }.thenBy { it.label.lowercase() })
@@ -545,9 +550,11 @@ private fun InstalledAppsPanel(onClose: () -> Unit) {
             Text(if (favoritesOnly) "Aucun favori. Utilisez Modifier pour en ajouter." else "Aucune application accessible.")
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
-                items(current.chunked(4)) { group ->
+                items(current.chunked(columns)) { group ->
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         group.forEach { app ->
+                            androidx.compose.runtime.key(app.component) {
+                            var focused by remember { mutableStateOf(false) }
                             Button(onClick = {
                                 if (editFavorites) {
                                     val id = app.component.packageName
@@ -558,8 +565,9 @@ private fun InstalledAppsPanel(onClose: () -> Unit) {
                                         context.startActivity(Intent(Intent.ACTION_MAIN).setComponent(app.component).addCategory(Intent.CATEGORY_LAUNCHER))
                                     }.onFailure { Toast.makeText(context, "Impossible de lancer " + app.label, Toast.LENGTH_SHORT).show() }
                                 }
-                            }, modifier = Modifier.width(164.dp)) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 8.dp)) {
+                            }, modifier = Modifier.weight(1f).onFocusChanged { focused = it.isFocused }
+                                .border(if (focused) 2.dp else 1.dp, brand.primary.copy(alpha = if (focused) 1f else 0.25f), RoundedCornerShape(14.dp))) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().padding(vertical = if (compact) 4.dp else 12.dp)) {
                                     val icon = remember(app.component) {
                                         runCatching {
                                             val drawable = pm.getActivityIcon(app.component)
@@ -569,15 +577,19 @@ private fun InstalledAppsPanel(onClose: () -> Unit) {
                                             bitmap.asImageBitmap()
                                         }.getOrNull()
                                     }
-                                    if (icon != null) Image(icon, contentDescription = null, modifier = Modifier.size(44.dp))
-                                    Text((if (app.component.packageName in favorites) "★ " else "") + app.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    if (icon != null) Image(icon, contentDescription = null, modifier = Modifier.size(if (compact) 40.dp else 64.dp))
+                                    Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(if (app.component.packageName in favorites) "★ Favori" else if (editFavorites) "+ Favori" else "Ouvrir", style = MaterialTheme.typography.labelSmall, color = brand.primary)
                                 }
                             }
+                            }
                         }
+                        repeat(columns - group.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
         }
+    }
     }
 }
 
