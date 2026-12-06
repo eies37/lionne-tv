@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.rotate
 import android.os.SystemClock
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -212,6 +213,29 @@ private fun HomeContent(
     Canvas(Modifier.fillMaxSize()) {
         drawRect(Brush.radialGradient(listOf(ambientColor.copy(alpha = 0.23f), Color.Transparent), center = Offset(size.width * 0.18f, size.height * 0.08f), radius = size.width * 0.70f))
         drawRect(Brush.radialGradient(listOf(ambientColor.copy(alpha = 0.12f), Color.Transparent), center = Offset(size.width * 0.90f, size.height * 0.45f), radius = size.width * 0.45f))
+        if (modeIndex != 0) {
+            val w = size.width
+            val h = size.height
+            val ribbonCount = if (lowMemory || memoryPressure) 1 else 3
+            repeat(ribbonCount) { index ->
+                val shift = index * h * 0.035f
+                val ribbon = Path().apply {
+                    moveTo(-w * 0.08f, h * 0.55f + shift)
+                    cubicTo(w * 0.22f, -h * 0.28f + shift, w * 0.62f, h * 0.60f + shift, w * 1.08f, -h * 0.08f + shift)
+                    lineTo(w * 1.08f, h * 0.08f + shift)
+                    cubicTo(w * 0.62f, h * 0.79f + shift, w * 0.22f, -h * 0.10f + shift, -w * 0.08f, h * 0.72f + shift)
+                    close()
+                }
+                drawPath(ribbon, Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFF40D9E7).copy(alpha = 0.12f), Color(0xFF8068ED).copy(alpha = 0.18f), Color.Transparent)))
+            }
+            if (!lowMemory && !memoryPressure) {
+                repeat(44) { i ->
+                    val x = ((i * 137 + 41) % 997) / 997f * w
+                    val y = ((i * 193 + 17) % 991) / 991f * h
+                    drawCircle(Color(0xFFAFDFFF).copy(alpha = if (i % 5 == 0) 0.42f else 0.16f), if (i % 5 == 0) 1.3.dp.toPx() else 0.65.dp.toPx(), Offset(x, y))
+                }
+            }
+        }
         if (modeIndex != 0 && !lowMemory && !memoryPressure) {
             drawCircle(ambientColor.copy(alpha = 0.09f), size.minDimension * 0.58f, Offset(size.width * 0.86f, size.height * 0.25f), style = Stroke(1.dp.toPx()))
             drawCircle(ambientColor.copy(alpha = 0.06f), size.minDimension * 0.65f, Offset(size.width * 0.86f, size.height * 0.25f), style = Stroke(1.dp.toPx()))
@@ -475,7 +499,14 @@ private fun AuroraShortcutTile(title: String, subtitle: String, accent: Color, o
     var focused by remember { mutableStateOf(false) }
     Button(onClick = onClick, modifier = Modifier.width(190.dp).onFocusChanged { focused = it.isFocused }
         .border(if (focused) 2.dp else 1.dp, accent.copy(alpha = if (focused) 1f else 0.45f), RoundedCornerShape(14.dp))) {
-        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Column(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(accent.copy(alpha = 0.22f), Color.Transparent)), RoundedCornerShape(10.dp)).padding(8.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(22.dp)) {
+                val radius = size.height * 0.40f
+                drawCircle(accent.copy(alpha = 0.24f), radius * 2f, Offset(size.width * 0.85f, center.y))
+                drawCircle(accent, radius, Offset(size.width * 0.85f, center.y), style = Stroke(1.5.dp.toPx()))
+                drawLine(accent, Offset(0f, center.y), Offset(size.width * 0.58f, center.y), 1.dp.toPx())
+                drawCircle(accent, 2.dp.toPx(), Offset(size.width * 0.58f, center.y))
+            }
             Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -514,6 +545,7 @@ private fun SelectionPreview(entry: MediaEntry, compact: Boolean, horizontalInse
             .height(if (compact) 64.dp else 180.dp)
             .clip(shape)
             .background(Brush.horizontalGradient(listOf(brand.surface, brand.primary.copy(alpha = 0.18f))))
+            .border(1.dp, Brush.horizontalGradient(listOf(Color(0xFF78DFFF).copy(alpha = 0.70f), Color(0xFFA48AFF).copy(alpha = 0.45f))), shape)
     ) {
         MediaHeroArtwork(entry.posterUrl ?: entry.logoUrl, Modifier.align(Alignment.CenterEnd).fillMaxWidth(if (compact) 0.40f else 0.68f).height(if (compact) 64.dp else 180.dp))
         Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(brand.background, brand.background.copy(alpha = 0.92f), brand.background.copy(alpha = 0.12f)))))
