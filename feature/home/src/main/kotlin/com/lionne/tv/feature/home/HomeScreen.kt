@@ -33,6 +33,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.rotate
 import android.os.SystemClock
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -183,6 +184,26 @@ private fun HomeContent(
         }
     }
 
+    val panelKey = when {
+        gamingPanel -> 1
+        appsPanel -> 2
+        displayPanel -> 3
+        else -> 0
+    }
+    var panelProgress by remember { mutableStateOf(1f) }
+    LaunchedEffect(panelKey, motionAllowed) {
+        if (!motionAllowed) {
+            panelProgress = 1f
+        } else {
+            panelProgress = 0f
+            repeat(8) { step ->
+                withFrameNanos { }
+                val t = (step + 1) / 8f
+                panelProgress = 1f - (1f - t) * (1f - t)
+            }
+        }
+    }
+
     BoxWithConstraints(Modifier.fillMaxSize().background(brand.background)) {
     val compact = maxWidth < 800.dp || maxHeight < 450.dp
     val inset = if (compact) 16.dp else 40.dp
@@ -227,9 +248,13 @@ private fun HomeContent(
             NavTile("Affichage", "● Affichage", 3, displayPanel, Modifier.weight(1f)) { displayPanel = true; appsPanel = false; gamingPanel = false }
             NavTile("Paramètres", "Paramètres", 4, false, Modifier.weight(1.2f), onSettings)
         }
+        Column(Modifier.weight(1f).fillMaxWidth().graphicsLayer {
+            alpha = 0.65f + 0.35f * panelProgress
+            translationX = (1f - panelProgress) * 12.dp.toPx()
+        }) {
         if (displayPanel) {
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = 48.dp)
+                Modifier.fillMaxWidth().padding(horizontal = inset)
                     .background(brand.surface, RoundedCornerShape(14.dp))
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -279,6 +304,7 @@ private fun HomeContent(
                 focusedEntry = entry
                 if (isTarget) targetFocused = true
             }
+        }
         }
     }
 
