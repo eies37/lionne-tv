@@ -596,39 +596,63 @@ private fun GamingHub(onOpenWeb: (String) -> Unit, onClose: () -> Unit) {
             GamingService("Steam Link", null, listOf("com.valvesoftware.steamlink"), "Application Steam Link requise")
         )
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Gaming Hub", style = MaterialTheme.typography.headlineMedium)
-            Button(onClick = onClose) { Text("Retour") }
-        }
-        Text("Accès aux services externes · compte, manette et appareil compatibles requis.")
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(services) { service ->
-                Button(onClick = {
-                    val launch = service.packages.firstNotNullOfOrNull { pkg ->
-                        pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)
-                    }
-                    val intent = launch?.apply { flags = 0 }
-                    if (intent == null && service.url != null) {
-                        onOpenWeb(service.url)
-                    } else if (intent == null) {
-                        Toast.makeText(context, "Installez " + service.name + " sur un appareil compatible.", Toast.LENGTH_LONG).show()
-                    } else {
-                        runCatching { context.startActivity(intent) }.onFailure {
-                            Toast.makeText(context, "Aucune application compatible disponible.", Toast.LENGTH_LONG).show()
+    val brand = LocalBrand.current
+    val accents = listOf(Color(0xFF49C66D), Color(0xFF9EDB28), Color(0xFFB18AFF), Color(0xFF70C5FF))
+    var selected by remember { mutableStateOf(0) }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxWidth < 800.dp || maxHeight < 300.dp
+        Column(Modifier.fillMaxSize().padding(horizontal = if (compact) 16.dp else 40.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text("GAMING HUB", style = MaterialTheme.typography.titleLarge, color = accents[selected])
+                    Text("Cloud gaming · Services externes", style = MaterialTheme.typography.labelSmall, color = brand.onSurfaceMuted)
+                }
+                Button(onClick = onClose) { Text("Retour") }
+            }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
+                items(services.size) { index ->
+                    val service = services[index]
+                    val accent = accents[index]
+                    var focused by remember { mutableStateOf(false) }
+                    Button(onClick = {
+                        val launch = service.packages.firstNotNullOfOrNull { pkg ->
+                            pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)
                         }
-                    }
-                }, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(8.dp)) {
-                        Text(service.name, style = MaterialTheme.typography.titleMedium)
-                        Text(service.note, style = MaterialTheme.typography.bodySmall)
+                        val intent = launch?.apply { flags = 0 }
+                        if (intent == null && service.url != null) {
+                            onOpenWeb(service.url)
+                        } else if (intent == null) {
+                            Toast.makeText(context, "Installez " + service.name + " sur un appareil compatible.", Toast.LENGTH_LONG).show()
+                        } else {
+                            runCatching { context.startActivity(intent) }.onFailure {
+                                Toast.makeText(context, "Aucune application compatible disponible.", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }, modifier = Modifier.width(if (compact) 152.dp else 220.dp)
+                        .onFocusChanged { focused = it.isFocused; if (it.isFocused) selected = index }
+                        .border(if (focused) 2.dp else 1.dp, accent.copy(alpha = if (focused) 1f else 0.4f), RoundedCornerShape(16.dp))) {
+                        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Canvas(Modifier.fillMaxWidth().height(if (compact) 40.dp else 90.dp)) {
+                                val radius = size.minDimension * 0.45f
+                                drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.45f), Color.Transparent), center = center, radius = radius * 2f), radius = radius * 2f)
+                                drawCircle(accent, radius, style = Stroke(1.5.dp.toPx()))
+                                drawCircle(accent.copy(alpha = 0.35f), radius * 0.76f, style = Stroke(1.dp.toPx()))
+                                drawLine(accent, center + Offset(-radius*.48f,0f), center + Offset(-radius*.08f,0f), 2.dp.toPx())
+                                drawLine(accent, center + Offset(-radius*.28f,-radius*.2f), center + Offset(-radius*.28f,radius*.2f), 2.dp.toPx())
+                                drawCircle(accent, radius*.10f, center + Offset(radius*.30f,-radius*.12f))
+                                drawCircle(accent, radius*.10f, center + Offset(radius*.48f,radius*.10f))
+                            }
+                            Text(service.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(if (service.url != null) "CLOUD" else "STREAMING LOCAL", style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                 }
             }
+            Text(services[selected].name + " · " + services[selected].note, style = MaterialTheme.typography.bodyMedium, color = accents[selected])
+            Text("Compte, manette et appareil compatibles requis.", style = MaterialTheme.typography.labelSmall, color = brand.onSurfaceMuted)
         }
     }
 }
-
 
 /** Navigateur expérimental : la compatibilité des services reste à tester sur Fire OS. */
 @Composable
