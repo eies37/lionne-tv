@@ -465,7 +465,7 @@ private fun InstalledAppsPanel(onClose: () -> Unit) {
                         group.forEach { app ->
                             Button(onClick = {
                                 runCatching {
-                                    context.startActivity(Intent(Intent.ACTION_MAIN).setComponent(app.component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                    context.startActivity(Intent(Intent.ACTION_MAIN).setComponent(app.component).addCategory(Intent.CATEGORY_LAUNCHER))
                                 }.onFailure { Toast.makeText(context, "Impossible de lancer " + app.label, Toast.LENGTH_SHORT).show() }
                             }, modifier = Modifier.width(164.dp)) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 8.dp)) {
