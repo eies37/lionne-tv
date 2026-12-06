@@ -8,6 +8,8 @@ Chaque entrée indique l'auteur (Claude, ChatGPT ou eies37) et l'ID de tâche.
 ## [Non publié]
 
 ### Ajouté
+- Panneau Affichage : cinq profils persistants, détection du modèle et de la RAM faible, surveillance de la pression mémoire en mode intelligent, réglage des animations et aperçu manuel des huit états colorés de Claire. Bandeau de sélection avec dégradé et contour holographique. (ChatGPT, T-007)
+
 - Première identité Clairine TV : palette cyan/violet, icône et bannière sphériques, sphère Claire statique sur l’accueil. Aucun service IA connecté à ce stade. Identifiant Android historique conservé pour la compatibilité des mises à jour. (ChatGPT, T-007/T-012)
 
 - Signature release optionnelle (secrets GitHub) et publication de l'APK signé avec l'APK de test. Procédure dans le README. (Claude, T-013)
