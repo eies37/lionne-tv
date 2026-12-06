@@ -49,6 +49,14 @@ expect() { # $1 = fichier, $2 = texte attendu, $3 = étape
   fi
 }
 
+played() { # $1 = identifiant du contenu, $2 = étape : lecture lancée d'après le journal Clairine
+  if adb logcat -d -s Clairine | grep -q "lecture : $1"; then
+    ok "$2 : lecture de $1 lancée"
+  else
+    ko "$2 : lecture de $1 non lancée"
+  fi
+}
+
 shot() { # $1 = nom de la capture
   adb shell screencap -p "/sdcard/$1.png" && adb pull "/sdcard/$1.png" "$OUT/$1.png" >/dev/null
 }
@@ -76,7 +84,7 @@ shot 01-accueil
 # 2. OK sur la carte de devant : lecture du direct
 key KEYCODE_DPAD_CENTER 2
 dump_ui player.xml
-expect player.xml "changer de chaîne" "Lecteur (direct ouvert)"
+played "demo:test-live-akamai" "Lecteur (direct)"
 expect player.xml "Direct de test HLS" "Lecteur"
 
 # 3. Zapping vers la chaîne suivante
@@ -103,8 +111,8 @@ key KEYCODE_DPAD_RIGHT 2
 shot 03-orbite
 key KEYCODE_DPAD_CENTER 2
 dump_ui orbit-play.xml
-expect orbit-play.xml "changer de chaîne" "Orbite (▶ puis OK ouvre le lecteur)"
-expect orbit-play.xml "Direct de test Unified" "Orbite (▶ puis OK)"
+# Le bandeau du lecteur ne reste que 4 s : le journal fait foi.
+played "demo:test-live-unified-hls" "Orbite (▶ puis OK)"
 key KEYCODE_BACK 3
 
 # 6. Menu (Retour) → Vidéo à la demande (▼) → orbite (▶) → lecture d'un film
@@ -118,10 +126,7 @@ expect vod-hub.xml "Big Buck Bunny" "Espace VOD (orbite)"
 shot 04-vod
 key KEYCODE_DPAD_CENTER 2
 dump_ui vod.xml
-expect vod.xml "lecture / pause" "Lecture VOD (lecteur ouvert)"
-expect vod.xml "Big Buck Bunny" "Lecture VOD"
-expect vod.xml "Films libres" "Lecture VOD"
-expect vod.xml " / " "Lecture VOD (position)"
+played "demo:big-buck-bunny" "Lecture VOD"
 sleep 15
 dump_ui vod-playing.xml
 if grep -qF "Lecture impossible" "$OUT/vod-playing.xml"; then
@@ -132,6 +137,9 @@ fi
 key KEYCODE_DPAD_CENTER 2
 dump_ui vod-pause.xml
 expect vod-pause.xml "En pause" "Pause VOD"
+expect vod-pause.xml "Big Buck Bunny" "Pause VOD (titre)"
+expect vod-pause.xml "Films libres" "Pause VOD (catégorie)"
+expect vod-pause.xml " / " "Pause VOD (position)"
 key KEYCODE_BACK 3
 
 # 7. Paramètres : menu → ▼ ▼ ▼ (Gaming, Applications, Paramètres) → orbite → Listes M3U
