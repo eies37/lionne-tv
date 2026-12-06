@@ -161,7 +161,18 @@ private fun HomeContent(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(brand.surface, brand.background, brand.background)))) {
+    Box(Modifier.fillMaxSize().background(brand.background)) {
+    Canvas(Modifier.fillMaxSize()) {
+        drawRect(Brush.radialGradient(listOf(brand.primary.copy(alpha = 0.18f), Color.Transparent), center = Offset(size.width * 0.18f, size.height * 0.08f), radius = size.width * 0.70f))
+        drawRect(Brush.radialGradient(listOf(brand.accent.copy(alpha = 0.09f), Color.Transparent), center = Offset(size.width * 0.90f, size.height * 0.45f), radius = size.width * 0.45f))
+        if (modeIndex != 0 && !lowMemory && !memoryPressure) {
+            for (i in 0..5) {
+                val y = size.height * (0.25f + i * 0.12f)
+                drawLine(brand.primary.copy(alpha = 0.045f), Offset(0f, y), Offset(size.width, y - size.height * 0.13f), strokeWidth = 1.dp.toPx())
+            }
+        }
+    }
+    Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -181,7 +192,8 @@ private fun HomeContent(
         }
         LazyRow(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 48.dp)
-                .background(brand.surface.copy(alpha = 0.75f), RoundedCornerShape(18.dp))
+                .background(Brush.horizontalGradient(listOf(brand.surface.copy(alpha = 0.96f), brand.background.copy(alpha = 0.80f))), RoundedCornerShape(18.dp))
+                .border(1.dp, brand.primary.copy(alpha = 0.28f), RoundedCornerShape(18.dp))
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -262,6 +274,8 @@ private fun HomeContent(
                 if (isTarget) targetFocused = true
             }
         }
+    }
+
     }
 
     LaunchedEffect(Unit) {
@@ -433,7 +447,16 @@ private fun ClaireOrb(state: Int, animate: Boolean, enhanced: Boolean, lightweig
             drawOval(color.copy(alpha = 0.7f), topLeft = Offset(center.x - radius * 0.72f, center.y - radius * 0.27f),
                 size = Size(radius * 1.44f, radius * 0.54f), style = Stroke(width = 1.dp.toPx()))
         }
-        drawCircle(Color.White.copy(alpha = 0.85f), radius * (0.20f + 0.025f * wave))
+        drawCircle(brush = Brush.radialGradient(listOf(Color.White, color, color.copy(alpha = 0.12f)), center = center, radius = radius * 0.43f), radius = radius * 0.43f)
+        if (!lightweight) {
+            repeat(24) { i ->
+                val angle = i * PI.toFloat() / 12f
+                val inner = radius * if (i % 6 == 0) 0.82f else 0.88f
+                val outer = radius * 0.96f
+                val direction = Offset(kotlin.math.cos(angle), sin(angle))
+                drawLine(color.copy(alpha = if (i % 6 == 0) 0.85f else 0.32f), center + direction * inner, center + direction * outer, strokeWidth = 1.dp.toPx())
+            }
+        }
         if (enhanced && animate && state != 7) {
             repeat(6) { i ->
                 val angle = phase + i * PI.toFloat() / 3
