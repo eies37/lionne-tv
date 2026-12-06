@@ -138,8 +138,8 @@ internal fun OrbitCarousel(
         val width = constraints.maxWidth.toFloat()
         val height = constraints.maxHeight.toFloat()
         val center = Offset(width / 2f, height / 2f - with(density) { 6.dp.toPx() })
-        val radiusX = width * 0.40f
-        val radiusY = height * 0.27f
+        val radiusX = width * 0.37f
+        val radiusY = height * 0.28f
         val tileWidth = with(density) { TileWidth.toPx() }
         val tileHeight = with(density) { TileHeight.toPx() }
         val slots = OrbitGeometry.slots(count)
@@ -213,7 +213,7 @@ internal fun OrbitCarousel(
                             val live = offset + (position - rotation)
                             val depth = OrbitGeometry.depth(OrbitGeometry.angle(live, slots))
                             val lift = if (focused && isSelected) 1.14f else 1f
-                            val scale = (0.56f + 0.44f * depth) * lift
+                            val scale = (0.66f + 0.34f * depth) * lift
                             scaleX = scale
                             scaleY = scale
                             val fade = if (windowed) (OrbitGeometry.WINDOW_HALF + 0.8f - abs(live)).coerceIn(0f, 1f) else 1f
@@ -225,5 +225,5 @@ internal fun OrbitCarousel(
     }
 }
 
-private val TileWidth = 92.dp
-private val TileHeight = 106.dp
+private val TileWidth = 104.dp
+private val TileHeight = 120.dp
