@@ -162,16 +162,39 @@ private fun HomeContent(
         }
     }
 
+    val sceneColor = when {
+        gamingPanel -> Color(0xFF6950CE)
+        appsPanel -> Color(0xFF21A6A1)
+        displayPanel -> Color(0xFF6498E8)
+        focusedEntry?.type == ContentType.VOD -> Color(0xFF7756D9)
+        else -> brand.primary
+    }
+    val motionAllowed = animate && !lowMemory && !memoryPressure
+    var ambientColor by remember { mutableStateOf(sceneColor) }
+    LaunchedEffect(sceneColor, motionAllowed) {
+        if (!motionAllowed) {
+            ambientColor = sceneColor
+        } else {
+            val initial = ambientColor
+            repeat(10) { step ->
+                ambientColor = lerp(initial, sceneColor, (step + 1) / 10f)
+                delay(22)
+            }
+        }
+    }
+
     BoxWithConstraints(Modifier.fillMaxSize().background(brand.background)) {
     val compact = maxWidth < 800.dp || maxHeight < 450.dp
     val inset = if (compact) 16.dp else 40.dp
     Canvas(Modifier.fillMaxSize()) {
-        drawRect(Brush.radialGradient(listOf(brand.primary.copy(alpha = 0.18f), Color.Transparent), center = Offset(size.width * 0.18f, size.height * 0.08f), radius = size.width * 0.70f))
-        drawRect(Brush.radialGradient(listOf(brand.accent.copy(alpha = 0.09f), Color.Transparent), center = Offset(size.width * 0.90f, size.height * 0.45f), radius = size.width * 0.45f))
+        drawRect(Brush.radialGradient(listOf(ambientColor.copy(alpha = 0.23f), Color.Transparent), center = Offset(size.width * 0.18f, size.height * 0.08f), radius = size.width * 0.70f))
+        drawRect(Brush.radialGradient(listOf(ambientColor.copy(alpha = 0.12f), Color.Transparent), center = Offset(size.width * 0.90f, size.height * 0.45f), radius = size.width * 0.45f))
         if (modeIndex != 0 && !lowMemory && !memoryPressure) {
+            drawCircle(ambientColor.copy(alpha = 0.09f), size.minDimension * 0.58f, Offset(size.width * 0.86f, size.height * 0.25f), style = Stroke(1.dp.toPx()))
+            drawCircle(ambientColor.copy(alpha = 0.06f), size.minDimension * 0.65f, Offset(size.width * 0.86f, size.height * 0.25f), style = Stroke(1.dp.toPx()))
             for (i in 0..5) {
                 val y = size.height * (0.25f + i * 0.12f)
-                drawLine(brand.primary.copy(alpha = 0.045f), Offset(0f, y), Offset(size.width, y - size.height * 0.13f), strokeWidth = 1.dp.toPx())
+                drawLine(ambientColor.copy(alpha = 0.045f), Offset(0f, y), Offset(size.width, y - size.height * 0.13f), strokeWidth = 1.dp.toPx())
             }
         }
     }
