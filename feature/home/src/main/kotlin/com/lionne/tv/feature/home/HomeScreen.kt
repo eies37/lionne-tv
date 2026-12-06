@@ -574,6 +574,10 @@ private fun GamingHub(onOpenWeb: (String) -> Unit, onClose: () -> Unit) {
 private fun GamingBrowser(url: String, onClose: () -> Unit) {
     val context = LocalContext.current
     var fullscreen by rememberSaveable { mutableStateOf(false) }
+    var cursorMode by rememberSaveable { mutableStateOf(false) }
+    var cursorX by remember { mutableStateOf(0.5f) }
+    var cursorY by remember { mutableStateOf(0.5f) }
+    val toolbarFocus = remember { FocusRequester() }
     val web = remember(url) {
         WebView(context).apply {
             setBackgroundColor(android.graphics.Color.BLACK)
@@ -599,25 +603,67 @@ private fun GamingBrowser(url: String, onClose: () -> Unit) {
             web.destroy()
         }
     }
-    DisposableEffect(web, fullscreen) {
+    LaunchedEffect(fullscreen, cursorMode) {
+        if (!fullscreen && !cursorMode) {
+            withFrameNanos { }
+            runCatching { toolbarFocus.requestFocus() }
+        }
+    }
+    DisposableEffect(web, fullscreen, cursorMode) {
         web.setOnKeyListener { _, key, event ->
             if (key == android.view.KeyEvent.KEYCODE_BACK && event.action == android.view.KeyEvent.ACTION_UP) {
-                if (fullscreen) fullscreen = false else if (web.canGoBack()) web.goBack() else onClose()
+                if (cursorMode || fullscreen) {
+                    cursorMode = false
+                    fullscreen = false
+                } else {
+                    runCatching { toolbarFocus.requestFocus() }
+                }
                 true
-            } else key == android.view.KeyEvent.KEYCODE_BACK
+            } else if (key == android.view.KeyEvent.KEYCODE_BACK) {
+                true
+            } else if (cursorMode && key in listOf(
+                android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT,
+                android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN,
+                android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER
+            )) {
+                if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+                    val dx = 24f / web.width.coerceAtLeast(1)
+                    val dy = 24f / web.height.coerceAtLeast(1)
+                    when (key) {
+                        android.view.KeyEvent.KEYCODE_DPAD_LEFT -> cursorX = (cursorX - dx).coerceIn(0.01f, 0.99f)
+                        android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> cursorX = (cursorX + dx).coerceIn(0.01f, 0.99f)
+                        android.view.KeyEvent.KEYCODE_DPAD_UP -> {
+                            if (cursorY <= 0.06f) web.scrollBy(0, -72)
+                            cursorY = (cursorY - dy).coerceIn(0.01f, 0.99f)
+                        }
+                        android.view.KeyEvent.KEYCODE_DPAD_DOWN -> {
+                            if (cursorY >= 0.94f) web.scrollBy(0, 72)
+                            cursorY = (cursorY + dy).coerceIn(0.01f, 0.99f)
+                        }
+                        else -> if (event.repeatCount == 0) {
+                            val now = SystemClock.uptimeMillis()
+                            for (action in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
+                                val touch = android.view.MotionEvent.obtain(now, SystemClock.uptimeMillis(), action, cursorX * web.width, cursorY * web.height, 0)
+                                web.dispatchTouchEvent(touch)
+                                touch.recycle()
+                            }
+                        }
+                    }
+                }
+                true
+            } else false
         }
         val activity = context as? android.app.Activity
         val decor = activity?.window?.decorView
         val previous = decor?.systemUiVisibility ?: 0
-        if (fullscreen) {
-            decor?.systemUiVisibility = previous or 5894
-            web.requestFocus()
-        }
-        onDispose { decor?.systemUiVisibility = previous }
+        if (fullscreen) decor?.systemUiVisibility = previous or 5894
+        if (fullscreen || cursorMode) web.requestFocus()
+        onDispose { web.setOnKeyListener(null); decor?.systemUiVisibility = previous }
     }
     Column(Modifier.fillMaxSize().background(Color.Black)) {
         if (!fullscreen) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = onClose) { Text("Gaming Hub") }
+            Button(onClick = onClose, modifier = Modifier.focusRequester(toolbarFocus)) { Text("Gaming Hub") }
+            Button(onClick = { cursorMode = true; web.requestFocus() }) { Text("Curseur") }
             Button(onClick = { fullscreen = true }) { Text("Plein écran") }
             Button(onClick = { web.reload() }) { Text("Actualiser") }
             Button(onClick = {
@@ -625,6 +671,14 @@ private fun GamingBrowser(url: String, onClose: () -> Unit) {
                     .onFailure { Toast.makeText(context, "Navigateur indisponible", Toast.LENGTH_SHORT).show() }
             }) { Text("Navigateur externe") }
         }
-        AndroidView(factory = { web }, modifier = Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize()) {
+            AndroidView(factory = { web }, modifier = Modifier.fillMaxSize())
+            if (cursorMode) Canvas(Modifier.fillMaxSize()) {
+                val point = Offset(size.width * cursorX, size.height * cursorY)
+                drawCircle(Color.Black, 10.dp.toPx(), point)
+                drawCircle(Color.White, 7.dp.toPx(), point)
+                drawCircle(Color.Cyan, 3.dp.toPx(), point)
+            }
+        }
     }
 }
