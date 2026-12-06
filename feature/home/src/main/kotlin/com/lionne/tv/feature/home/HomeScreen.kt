@@ -40,6 +40,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -119,7 +124,12 @@ private fun HomeContent(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+        if (event.key == Key.Menu && event.type == KeyEventType.KeyUp) {
+            onSettings()
+            true
+        } else false
+    }) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -133,7 +143,7 @@ private fun HomeContent(
                 listOf("Media", "Gaming", "Applications", "Display", "Settings").forEach { tab ->
                     Button(onClick = {
                         if (tab == "Settings") onSettings() else section = tab
-                    }) { Text(tab, color = if (section == tab) Color(0xFF8DEEFF) else Color.White) }
+                    }, modifier = Modifier.onFocusChanged { if (it.isFocused) focusedEntry = null }) { Text(tab, color = if (section == tab) Color(0xFF8DEEFF) else Color.White) }
                 }
             }
         }
