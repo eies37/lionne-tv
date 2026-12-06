@@ -114,6 +114,7 @@ private fun HomeContent(
     var modeIndex by rememberSaveable { mutableStateOf(preferences.getInt("mode", 3).coerceIn(0, 4)) }
     var customMotion by rememberSaveable { mutableStateOf(preferences.getBoolean("motion", false)) }
     var memoryPressure by remember { mutableStateOf(false) }
+    var gamingPanel by rememberSaveable { mutableStateOf(false) }
     var appsPanel by rememberSaveable { mutableStateOf(false) }
     var displayPanel by rememberSaveable { mutableStateOf(false) }
     var previewState by rememberSaveable { mutableStateOf(0) }
@@ -162,8 +163,9 @@ private fun HomeContent(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = { appsPanel = !appsPanel; displayPanel = false }) { Text(if (appsPanel) "Média" else "Applications") }
-                Button(onClick = { displayPanel = !displayPanel; appsPanel = false }) { Text("Affichage") }
+                Button(onClick = { gamingPanel = !gamingPanel; appsPanel = false; displayPanel = false }) { Text(if (gamingPanel) "Média" else "Gaming") }
+                Button(onClick = { appsPanel = !appsPanel; displayPanel = false; gamingPanel = false }) { Text(if (appsPanel) "Média" else "Applications") }
+                Button(onClick = { displayPanel = !displayPanel; appsPanel = false; gamingPanel = false }) { Text("Affichage") }
                 Button(onClick = onSettings) { Text("Paramètres") }
             }
         }
@@ -197,7 +199,7 @@ private fun HomeContent(
                 }
             }
         }
-        if (!displayPanel && !appsPanel) {
+        if (!displayPanel && !appsPanel && !gamingPanel) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 48.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -207,12 +209,14 @@ private fun HomeContent(
                 Text("Accueil · Clairine", style = MaterialTheme.typography.labelMedium, color = brand.onSurfaceMuted)
             }
         }
-        if (targetId != null && !displayPanel && !appsPanel) {
+        if (targetId != null && !displayPanel && !appsPanel && !gamingPanel) {
             val preview = focusedEntry ?: state.rows.first { it.key == targetRowKey }
                 .items.first { it.entry.id == targetId }.entry
             SelectionPreview(preview)
         }
-        if (appsPanel) {
+        if (gamingPanel) {
+            GamingHub { gamingPanel = false }
+        } else if (appsPanel) {
             InstalledAppsPanel { appsPanel = false }
         } else {
             CatalogRows(state, listState, targetId, targetRowKey, focusTarget, viewModel, onPlay) { entry, isTarget ->
@@ -497,6 +501,52 @@ private fun InstalledAppsPanel(onClose: () -> Unit) {
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+private data class GamingService(val name: String, val url: String?, val packages: List<String>, val note: String)
+
+@Composable
+private fun GamingHub(onClose: () -> Unit) {
+    val context = LocalContext.current
+    val pm = context.packageManager
+    val services = remember {
+        listOf(
+            GamingService("Xbox Cloud Gaming", "https://www.xbox.com/play", listOf("com.microsoft.xboxcloudgaming", "com.gamepass"), "Application compatible ou navigateur"),
+            GamingService("GeForce NOW", "https://play.geforcenow.com/", listOf("com.nvidia.geforcenow"), "Application compatible ou navigateur"),
+            GamingService("Amazon Luna", "https://luna.amazon.com/", listOf("com.amazon.luna"), "Application compatible ou navigateur"),
+            GamingService("Steam Link", null, listOf("com.valvesoftware.steamlink"), "Application Steam Link requise")
+        )
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Gaming Hub", style = MaterialTheme.typography.headlineMedium)
+            Button(onClick = onClose) { Text("Retour") }
+        }
+        Text("Accès aux services externes · compte, manette et appareil compatibles requis.")
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(services) { service ->
+                Button(onClick = {
+                    val launch = service.packages.firstNotNullOfOrNull { pkg ->
+                        pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)
+                    }
+                    val intent = launch?.apply { flags = 0 } ?: service.url?.let { Intent(Intent.ACTION_VIEW, android.net.Uri.parse(it)) }
+                    if (intent == null) {
+                        Toast.makeText(context, "Installez " + service.name + " sur un appareil compatible.", Toast.LENGTH_LONG).show()
+                    } else {
+                        runCatching { context.startActivity(intent) }.onFailure {
+                            Toast.makeText(context, "Aucune application compatible disponible.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(8.dp)) {
+                        Text(service.name, style = MaterialTheme.typography.titleMedium)
+                        Text(service.note, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
