@@ -25,16 +25,16 @@ data class BrandConfig(
     val onSurfaceMuted: Color,
 ) {
     companion object {
-        /** Palette provisoire « Lionne » : or fauve sur fond nuit. À valider (tâche T-012). */
+        /** Palette Clairine : cyan et violet sur fond nuit. */
         val Lionne = BrandConfig(
-            appName = "Lionne TV",
-            primary = Color(0xFFFFC36A),
-            onPrimary = Color(0xFF281700),
-            accent = Color(0xFFFFD89D),
-            background = Color(0xFF14121B),
-            surface = Color(0xFF252131),
-            onSurface = Color(0xFFFFF2E0),
-            onSurfaceMuted = Color(0xFFC0B4C8),
+            appName = "Clairine TV",
+            primary = Color(0xFF63DFFF),
+            onPrimary = Color(0xFF061525),
+            accent = Color(0xFFA78BFA),
+            background = Color(0xFF060B18),
+            surface = Color(0xFF14233D),
+            onSurface = Color(0xFFF1F6FF),
+            onSurfaceMuted = Color(0xFFA9BBD3),
         )
     }
 }

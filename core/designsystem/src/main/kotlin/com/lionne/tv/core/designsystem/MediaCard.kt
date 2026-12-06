@@ -1,6 +1,10 @@
 package com.lionne.tv.core.designsystem
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,15 +47,20 @@ fun MediaCard(
 ) {
     val brand = LocalBrand.current
     var imageLoaded by remember(imageUrl) { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
+    val frame = RoundedCornerShape(14.dp)
     Card(
         onClick = onClick,
         onLongClick = onLongClick,
-        modifier = modifier.width(CardWidth).height(CardHeight),
+        modifier = modifier.width(CardWidth).height(CardHeight)
+            .onFocusChanged { focused = it.isFocused }
+            .border(if (focused) 2.dp else 1.dp, brand.primary.copy(alpha = if (focused) 1f else 0.30f), frame),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Brush.linearGradient(listOf(brand.surface, brand.primary.copy(alpha = 0.35f)))),
+                .clip(frame)
+                .background(Brush.linearGradient(listOf(brand.surface, brand.primary.copy(alpha = if (focused) 0.48f else 0.22f)))),
         ) {
             if (imageUrl != null) {
                 AsyncImage(
@@ -68,7 +77,7 @@ fun MediaCard(
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f)))),
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.94f)))),
                 )
             }
             Box(modifier = Modifier.fillMaxSize().padding(12.dp)) {
@@ -100,10 +109,14 @@ fun MediaCard(
                         modifier = Modifier.align(Alignment.TopEnd),
                     )
                 }
-                Column(modifier = Modifier.align(Alignment.BottomStart)) {
+                Column(modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                    .background(Color.Black.copy(alpha = if (focused) 0.68f else 0.40f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 8.dp, vertical = 5.dp)) {
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleSmall,
+                        color = Color.White,
+                        fontWeight = if (focused) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -111,7 +124,7 @@ fun MediaCard(
                         Text(
                             text = subtitle,
                             style = MaterialTheme.typography.labelSmall,
-                            color = brand.onSurfaceMuted,
+                            color = Color.White.copy(alpha = 0.80f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -122,8 +135,8 @@ fun MediaCard(
     }
 }
 
-val CardWidth = 220.dp
-val CardHeight = 124.dp
+val CardWidth = 240.dp
+val CardHeight = 136.dp
 
 internal fun initials(title: String): String =
     title.split(' ', '-', '_')
@@ -131,3 +144,11 @@ internal fun initials(title: String): String =
         .take(2)
         .joinToString("") { it.first().uppercase() }
         .ifEmpty { "?" }
+
+/** Image de présentation sans ajouter de dépendance Coil aux modules fonctionnels. */
+@Composable
+fun MediaHeroArtwork(imageUrl: String?, modifier: Modifier = Modifier) {
+    if (imageUrl != null) {
+        AsyncImage(model = imageUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
+    }
+}

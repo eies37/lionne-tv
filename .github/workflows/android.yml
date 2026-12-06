@@ -30,6 +30,22 @@ jobs:
       - name: Analyse lint (tous les modules)
         run: ./gradlew --stacktrace :app:lintDebug
 
+      - name: Préparer la signature permanente
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CLAIRINE_KEYSTORE_BASE64 }}
+          LIONNE_KEYSTORE_PASSWORD: ${{ secrets.CLAIRINE_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$LIONNE_KEYSTORE_PASSWORD" ]; then
+            echo 'Signature permanente non configurée : APK de test uniquement.'
+            exit 0
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/clairine.jks"
+          echo "LIONNE_KEYSTORE_FILE=$RUNNER_TEMP/clairine.jks" >> "$GITHUB_ENV"
+          echo "LIONNE_KEYSTORE_PASSWORD=$LIONNE_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "LIONNE_KEY_ALIAS=clairine" >> "$GITHUB_ENV"
+          echo "LIONNE_KEY_PASSWORD=$LIONNE_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+
       - name: APK de debug
         run: ./gradlew --stacktrace assembleDebug
 
