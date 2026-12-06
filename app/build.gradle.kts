@@ -14,8 +14,8 @@ android {
         applicationId = "com.lionne.tv"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 3
-        versionName = "0.3.0-alpha"
+        versionCode = 4
+        versionName = "0.4.0-alpha"
     }
 
     // Signature release : activée seulement si la clé est fournie (secrets GitHub ou variables locales).
