@@ -1,5 +1,8 @@
 package com.lionne.tv.feature.home
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.width
@@ -82,6 +85,14 @@ private fun HomeContent(
     onSettings: () -> Unit,
 ) {
     val brand = LocalBrand.current
+    var section by remember { mutableStateOf("Media") }
+    val context = LocalContext.current
+    var launchError by remember { mutableStateOf<String?>(null) }
+    fun openLink(url: String) {
+        launchError = null
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            .onFailure { launchError = "Aucune application compatible installée." }
+    }
     var focusedEntry by remember { mutableStateOf<MediaEntry?>(null) }
     val focusTarget = remember { FocusRequester() }
     var targetFocused by remember { mutableStateOf(false) }
@@ -109,8 +120,15 @@ private fun HomeContent(
                 Text("Clairine TV", style = MaterialTheme.typography.titleLarge, color = Color(0xFF8DEEFF))
                 Text("Powered by Claire", style = MaterialTheme.typography.labelSmall, color = Color(0xFFB8D7F5))
             }
-            Button(onClick = onSettings) { Text("Paramètres") }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("Media", "Gaming", "Applications", "Display", "Settings").forEach { tab ->
+                    Button(onClick = {
+                        if (tab == "Settings") onSettings() else section = tab
+                    }) { Text(tab, color = if (section == tab) Color(0xFF8DEEFF) else Color.White) }
+                }
+            }
         }
+        if (section == "Media") {
         if (targetId != null) {
             val preview = focusedEntry ?: state.rows.first { it.key == targetRowKey }
                 .items.first { it.entry.id == targetId }.entry
@@ -141,6 +159,29 @@ private fun HomeContent(
         CatalogRows(state, listState, targetId, targetRowKey, focusTarget, viewModel, onPlay) { entry, isTarget ->
             focusedEntry = entry
             if (isTarget) targetFocused = true
+        }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(if (section == "Gaming") "Gaming Hub" else section, style = MaterialTheme.typography.headlineMedium, color = Color(0xFF8DEEFF))
+                when (section) {
+                    "Gaming" -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(onClick = { openLink("https://www.xbox.com/play") }) { Text("Xbox Cloud Gaming") }
+                        Button(onClick = { openLink("https://play.geforcenow.com/") }) { Text("GeForce NOW") }
+                        Button(onClick = { openLink("https://luna.amazon.com/") }) { Text("Amazon Luna") }
+                    }
+                    "Applications" -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(onClick = { openLink("https://www.youtube.com/") }) { Text("Vidéo") }
+                        Button(onClick = { openLink("https://music.youtube.com/") }) { Text("Musique") }
+                        Button(onClick = { openLink("https://play.google.com/store") }) { Text("Store") }
+                        Button(onClick = { openLink("https://www.google.com/") }) { Text("Navigateur") }
+                    }
+                    "Display" -> Button(onClick = onSettings) { Text("Ouvrir les paramètres") }
+                }
+                launchError?.let { Text(it, color = Color(0xFFFFB4AB)) }
+            }
         }
     }
 
