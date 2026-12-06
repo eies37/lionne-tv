@@ -308,33 +308,20 @@ private fun HomeContent(
                 }
             }
         }
-        if (!displayPanel && !appsPanel && !gamingPanel && targetId != null) {
-            val preview = focusedEntry ?: state.rows.first { it.key == targetRowKey }.items.first { it.entry.id == targetId }.entry
-            if (compact) {
-                SelectionPreview(preview, true)
-            } else {
-                Row(Modifier.fillMaxWidth().padding(horizontal = inset, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AuroraClairePanel(previewState, animate, lowMemory || memoryPressure, Modifier.width(if (maxWidth < 900.dp) 128.dp else 180.dp), if (maxHeight < 550.dp) 124 else 210)
-                    Box(Modifier.weight(1f)) {
-                        SelectionPreview(preview, false, 0, if (maxHeight < 550.dp) 124 else 210)
-                    }
-                }
-            }
-        }
         if (gamingPanel) {
             GamingHub(onOpenWeb = { gamingUrl = it }, onClose = { gamingPanel = false })
         } else if (appsPanel) {
             InstalledAppsPanel { appsPanel = false }
         } else if (!displayPanel) {
-            CatalogRows(state, listState, targetId, targetRowKey, focusTarget, viewModel, onPlay,
-                onGaming = { gamingPanel = true; appsPanel = false; displayPanel = false },
-                onApps = { appsPanel = true; gamingPanel = false; displayPanel = false },
+            AuroraDashboard(
+                state, focusedEntry, targetId, focusTarget, viewModel,
+                previewState, animate, lowMemory || memoryPressure,
+                onPlay = onPlay,
+                onGaming = { gamingPanel = true },
+                onApps = { appsPanel = true },
                 onGamingService = { gamingPanel = true; gamingUrl = it },
-                compact = compact,
-            ) { entry, isTarget ->
-                focusedEntry = entry
-                if (isTarget) targetFocused = true
-            }
+                onFocused = { entry, isTarget -> focusedEntry = entry; if (isTarget) targetFocused = true },
+            )
         }
         }
     }
@@ -349,6 +336,98 @@ private fun HomeContent(
             if (targetFocused) return@LaunchedEffect
             runCatching { focusTarget.requestFocus() }
         }
+    }
+}
+
+@Composable
+private fun AuroraDashboard(
+    state: HomeUiState.Ready, focused: MediaEntry?, targetId: String?,
+    focusTarget: FocusRequester, viewModel: HomeViewModel,
+    claireState: Int, animate: Boolean, lightweight: Boolean,
+    onPlay: (MediaEntry) -> Unit, onGaming: () -> Unit, onApps: () -> Unit,
+    onGamingService: (String) -> Unit, onFocused: (MediaEntry, Boolean) -> Unit,
+) {
+    val brand = LocalBrand.current
+    val entries = state.rows.flatMap { it.items }.distinctBy { it.entry.id }
+    val selected = focused?.let { e -> entries.firstOrNull { it.entry.id == e.id } }
+        ?: entries.firstOrNull { it.entry.id == targetId } ?: entries.firstOrNull()
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 4.dp)) {
+        val heroHeight = (maxHeight.value * 0.39f).toInt().coerceAtLeast(66)
+        val cardHeight = (maxHeight.value * 0.19f).coerceAtLeast(48f).dp
+        val tileWidth = ((maxWidth.value - 40f) / 5f).coerceAtLeast(85f).dp
+        val bandHeight = (maxHeight.value * 0.15f).coerceAtLeast(44f).dp
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
+            Row(Modifier.fillMaxWidth().height(heroHeight.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AuroraClairePanel(claireState, animate, lightweight, Modifier.width((maxWidth.value * 0.16f).dp), heroHeight)
+                Box(Modifier.weight(1f)) {
+                    if (selected != null) SelectionPreview(selected.entry, heroHeight < 120, 0, heroHeight)
+                    else Text("Aucun contenu disponible")
+                }
+            }
+            Text("Médiathèque", style = MaterialTheme.typography.titleSmall, color = Color.White)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 3.dp, vertical = 3.dp)) {
+                items(entries, key = { it.entry.id }) { item ->
+                    val entry = item.entry
+                    val target = entry.id == targetId
+                    var active by remember { mutableStateOf(false) }
+                    val shape = RoundedCornerShape(12.dp)
+                    androidx.tv.material3.Surface(
+                        onClick = { viewModel.rememberPosition(entry.id, 0, 0); onPlay(entry) },
+                        onLongClick = { viewModel.toggleFavorite(entry.id) },
+                        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(shape = shape),
+                        colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color(0xFF174B79)),
+                        modifier = Modifier.width(tileWidth).height(cardHeight)
+                            .onFocusChanged { active = it.isFocused; if (active) onFocused(entry, target) }
+                            .then(if (target) Modifier.focusRequester(focusTarget) else Modifier)
+                            .border(if (active) 2.dp else 1.dp, Color(0xFF77E7FF).copy(alpha = if (active) 1f else 0.35f), shape),
+                    ) {
+                        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF17325F), Color(0xFF14162F))))) {
+                            MediaHeroArtwork(entry.posterUrl ?: entry.logoUrl, Modifier.matchParentSize())
+                            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE061020)))))
+                            Text((if (item.isFavorite) "★ " else "") + entry.title, Modifier.align(Alignment.BottomStart).padding(6.dp), style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().height(bandHeight).background(Brush.horizontalGradient(listOf(Color(0xAA253571), Color(0xAA101F45))), RoundedCornerShape(14.dp)).border(1.dp, Color(0xFF8074D2).copy(alpha = 0.65f), RoundedCornerShape(14.dp)).padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Button(onClick = onGaming, modifier = Modifier.weight(1.25f)) { Text("Gaming Hub", style = MaterialTheme.typography.labelMedium) }
+                Button(onClick = { onGamingService("https://www.xbox.com/play") }, modifier = Modifier.weight(1f)) { Text("Xbox Cloud", style = MaterialTheme.typography.labelSmall) }
+                Button(onClick = { onGamingService("https://play.geforcenow.com/") }, modifier = Modifier.weight(1f)) { Text("GeForce NOW", style = MaterialTheme.typography.labelSmall) }
+                Button(onClick = { onGamingService("https://luna.amazon.com/") }, modifier = Modifier.weight(1f)) { Text("Amazon Luna", style = MaterialTheme.typography.labelSmall) }
+                Button(onClick = onGaming, modifier = Modifier.weight(0.8f)) { Text("Steam Link", style = MaterialTheme.typography.labelSmall) }
+            }
+            AuroraDashboardApps(onApps, bandHeight)
+        }
+    }
+}
+
+@Composable
+private fun AuroraDashboardApps(onApps: () -> Unit, bandHeight: androidx.compose.ui.unit.Dp) {
+    val context = LocalContext.current
+    val pm = context.packageManager
+    var apps by remember { mutableStateOf<List<LaunchableApp>>(emptyList()) }
+    LaunchedEffect(context) {
+        apps = withContext(Dispatchers.IO) {
+            val favorites = context.getSharedPreferences("clairine_apps", Context.MODE_PRIVATE).getStringSet("favorites", emptySet()).orEmpty()
+            listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER)
+                .flatMap { pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(it), 0) }
+                .filter { it.activityInfo.exported && it.activityInfo.packageName != context.packageName }
+                .distinctBy { it.activityInfo.packageName }
+                .map { LaunchableApp(it.loadLabel(pm).toString(), ComponentName(it.activityInfo.packageName, it.activityInfo.name)) }
+                .sortedWith(compareByDescending<LaunchableApp> { it.component.packageName in favorites }.thenBy { it.label.lowercase() }).take(5)
+        }
+    }
+    Row(Modifier.fillMaxWidth().height(bandHeight).background(Color(0xAA152A50), RoundedCornerShape(14.dp)).border(1.dp, Color(0xFF74BBEA).copy(alpha = 0.45f), RoundedCornerShape(14.dp)).padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text("Applications", Modifier.weight(1.15f), style = MaterialTheme.typography.labelMedium, color = Color.White)
+        apps.forEach { app ->
+            Button(onClick = {
+                runCatching { context.startActivity(Intent(Intent.ACTION_MAIN).setComponent(app.component).addCategory(Intent.CATEGORY_LAUNCHER)) }
+                    .onFailure { Toast.makeText(context, "Impossible de lancer " + app.label, Toast.LENGTH_SHORT).show() }
+            }, modifier = Modifier.weight(1f)) {
+                Text(app.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Button(onClick = onApps, modifier = Modifier.weight(1f)) { Text("Toutes les apps", style = MaterialTheme.typography.labelSmall, maxLines = 1) }
     }
 }
 
