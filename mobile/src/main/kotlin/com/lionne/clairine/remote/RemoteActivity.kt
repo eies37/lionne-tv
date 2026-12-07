@@ -1,0 +1,231 @@
+package com.lionne.clairine.remote
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.os.Bundle
+import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
+import android.text.InputType
+import android.view.Gravity
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Locale
+import kotlin.concurrent.thread
+
+/** Application téléphone : association par PIN, télécommande et commandes Claire. */
+class RemoteActivity : Activity() {
+    private lateinit var address: EditText
+    private lateinit var pin: EditText
+    private lateinit var status: TextView
+    private lateinit var request: EditText
+    private lateinit var speak: CheckBox
+    private var pairedAddress = ""
+    private var token = ""
+    private var tts: TextToSpeech? = null
+    private var voiceReady = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.rgb(7, 16, 36)
+        window.navigationBarColor = Color.rgb(7, 16, 36)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(22), px(22), px(22), px(22))
+            setBackgroundColor(Color.rgb(7, 16, 36))
+        }
+        setContentView(ScrollView(this).apply { addView(root) })
+        root.addView(text("CLAIRINE", 32, true, Color.rgb(105, 227, 255)))
+        root.addView(text("TÉLÉCOMMANDE · CLAIRE IA", 13, true, Color.rgb(181, 169, 233)))
+        root.addView(text("Téléphone et Fire TV sur le même Wi-Fi", 14))
+        address = field("Adresse IP de ta télévision", "192.168.1.125").also(root::addView)
+        pin = field("Code à 6 chiffres affiché sur la TV", "").apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+        }.also(root::addView)
+        root.addView(button("ASSOCIER LA TÉLÉCOMMANDE") {
+            val host = address.text.toString().trim()
+            val pass = pin.text.toString().trim()
+            if (!validIp(host) || !pass.matches(Regex("[0-9]{6}"))) {
+                show("Indique une adresse IPv4 locale et le code à 6 chiffres.")
+            } else {
+                call(host, "/pair", JSONObject().put("pin", pass), false) { json ->
+                    token = json.optString("token")
+                    if (token.isNotBlank()) {
+                        pairedAddress = host
+                        getPreferences(MODE_PRIVATE).edit().putString("ip", host).putString("token", token).apply()
+                        show("Associé à Clairine TV. Tu peux utiliser la télécommande.")
+                    }
+                }
+            }
+        })
+        root.addView(text("TÉLÉCOMMANDE", 18, true, Color.rgb(105, 227, 255)))
+        val up = row()
+        up.addView(button("▲") { key("up") })
+        root.addView(up)
+        val middle = row()
+        middle.addView(button("◀") { key("left") })
+        middle.addView(button("OK") { key("ok") })
+        middle.addView(button("▶") { key("right") })
+        root.addView(middle)
+        val down = row()
+        down.addView(button("▼") { key("down") })
+        root.addView(down)
+        val bottom = row()
+        bottom.addView(button("↩ RETOUR") { key("back") })
+        bottom.addView(button("⌂ ACCUEIL") { key("home") })
+        root.addView(bottom)
+
+        root.addView(text("PARLER À CLAIRE", 18, true, Color.rgb(105, 227, 255)))
+        request = field("Ex. : Mets Big Buck Bunny", "").also(root::addView)
+        root.addView(button("🎙 MICROPHONE") { listen() })
+        root.addView(button("ENVOYER À CLAIRE") { askClaire() })
+        speak = CheckBox(this).apply {
+            text = "Lire la réponse avec une voix française haute qualité"
+            setTextColor(Color.WHITE)
+            isChecked = false
+        }
+        root.addView(speak)
+        status = text("Associe d'abord le téléphone à la télévision.", 14)
+        root.addView(status)
+
+        val prefs = getPreferences(MODE_PRIVATE)
+        val savedIp = prefs.getString("ip", "") ?: ""
+        if (savedIp.isNotBlank()) address.setText(savedIp)
+        pairedAddress = savedIp
+        token = prefs.getString("token", "") ?: ""
+
+        tts = TextToSpeech(this) { result ->
+            if (result == TextToSpeech.SUCCESS) {
+                val engine = tts
+                val french = engine?.voices?.filter { it.locale.language == "fr" && it.quality >= Voice.QUALITY_HIGH }
+                // Refuser une voix de secours standard si aucune voix de haute qualité n'est installée.
+                val best = french?.sortedWith(compareByDescending<Voice> { it.quality }.thenBy { it.isNetworkConnectionRequired })?.firstOrNull()
+                if (best != null && engine.setVoice(best) == TextToSpeech.SUCCESS) voiceReady = true
+                runOnUiThread {
+                    if (!voiceReady) speak.isEnabled = false
+                    if (!voiceReady) speak.text = "Voix haute qualité indisponible : réponses écrites"
+                }
+            }
+        }
+        if (token.isNotBlank()) show("Ancienne association enregistrée. Essaie une commande.")
+    }
+
+    private fun key(value: String) {
+        call(pairedAddress, "/key", JSONObject().put("key", value), true) {}
+    }
+    private fun askClaire() {
+        val phrase = request.text.toString().trim()
+        if (phrase.isBlank()) return show("Écris ou dicte une demande pour Claire.")
+        call(pairedAddress, "/claire", JSONObject().put("text", phrase), true) { json ->
+            val reply = json.optString("reply", "Claire n'a pas répondu.")
+            show("Claire : " + reply)
+            if (speak.isChecked && voiceReady) {
+                tts?.setSpeechRate(0.94f)
+                tts?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "claire-response")
+            }
+        }
+    }
+
+    private fun listen() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fr-FR")
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Parle à Claire")
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, 100)
+        } catch (_: ActivityNotFoundException) {
+            show("Reconnaissance vocale indisponible : utilise le clavier.")
+        }
+    }
+
+    @Deprecated("Activity result API is kept for compatibility with API 24+.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 100 && resultCode == RESULT_OK) {
+            val words = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!words.isNullOrBlank()) {
+                request.setText(words)
+                askClaire()
+            }
+        }
+    }
+
+    private fun call(host: String, path: String, body: JSONObject, authorized: Boolean, done: (JSONObject) -> Unit) {
+        if (!validIp(host)) return show("Saisis l'adresse IP de ta Fire TV.")
+        if (authorized && token.isBlank()) return show("Associe d'abord le téléphone.")
+        show("Connexion à Clairine…")
+        thread(name = "ClairineRemoteHttp") {
+            try {
+                val url = URL("http://" + host + ":8877" + path)
+                val connection = url.openConnection() as HttpURLConnection
+                try {
+                    connection.requestMethod = "POST"
+                    connection.connectTimeout = 4000
+                    connection.readTimeout = 5000
+                    connection.doOutput = true
+                    connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    if (authorized) connection.setRequestProperty("X-Clairine-Token", token)
+                    connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                    val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+                    val response = JSONObject(stream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+                    runOnUiThread {
+                        if (connection.responseCode in 200..299) done(response)
+                        else show(response.optString("error", "Erreur de connexion"))
+                    }
+                } finally {
+                    connection.disconnect()
+                }
+            } catch (e: Exception) {
+                runOnUiThread { show("Télévision injoignable : " + (e.message ?: "vérifie le Wi-Fi")) }
+            }
+        }
+    }
+
+    private fun validIp(value: String): Boolean {
+        val parts = value.split('.')
+        return parts.size == 4 && parts.all { it.toIntOrNull() in 0..255 }
+    }
+    private fun show(message: String) { status.text = message }
+    private fun px(v: Int) = (resources.displayMetrics.density * v).toInt()
+    private fun text(value: String, size: Int, bold: Boolean = false, color: Int = Color.WHITE) =
+        TextView(this).apply {
+            text = value
+            textSize = size.toFloat()
+            setTextColor(color)
+            if (bold) setTypeface(null, Typeface.BOLD)
+            setPadding(0, px(10), 0, px(10))
+        }
+    private fun field(hint: String, value: String) = EditText(this).apply {
+        setSingleLine(true)
+        setText(value)
+        this.hint = hint
+        setTextColor(Color.WHITE)
+        setHintTextColor(Color.LTGRAY)
+    }
+    private fun row() = LinearLayout(this).apply {
+        gravity = Gravity.CENTER
+        orientation = LinearLayout.HORIZONTAL
+    }
+    private fun button(label: String, action: () -> Unit) = Button(this).apply {
+        text = label
+        isAllCaps = false
+        setOnClickListener { action() }
+    }
+
+    override fun onDestroy() {
+        tts?.stop()
+        tts?.shutdown()
+        super.onDestroy()
+    }
+}
