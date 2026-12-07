@@ -47,6 +47,7 @@ import com.lionne.tv.core.designsystem.ClaireOrb
 import com.lionne.tv.core.designsystem.ClairineColors
 import com.lionne.tv.core.designsystem.HexMediaTile
 import kotlin.math.abs
+import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -159,6 +160,28 @@ internal fun OrbitCarousel(
                 size = Size(radiusX * 2.24f, radiusY * 2.36f),
                 style = Stroke(width = 1.dp.toPx()),
             )
+            // Avec un petit catalogue, garder une orbite vivante sans inventer
+            // ni rendre focalisables de fausses cartes de films.
+            if (count in 1..3) {
+                repeat(8) { index ->
+                    val angle = (index * (2.0 * PI / 8.0) - PI / 2.0).toFloat()
+                    val point = center + Offset(
+                        radiusX * cos(angle),
+                        radiusY * sin(angle),
+                    )
+                    drawCircle(
+                        color = ClairineColors.Cyan.copy(alpha = 0.18f),
+                        radius = 5.dp.toPx(),
+                        center = point,
+                        style = Stroke(width = 1.dp.toPx()),
+                    )
+                    drawCircle(
+                        color = ClairineColors.Cyan.copy(alpha = 0.34f),
+                        radius = 1.6.dp.toPx(),
+                        center = point,
+                    )
+                }
+            }
         }
 
         ClaireOrb(
@@ -169,7 +192,7 @@ internal fun OrbitCarousel(
             modifier = Modifier
                 .align(Alignment.Center)
                 .offset(y = (-6).dp)
-                .size(220.dp)
+                .size(if (count in 1..3) 242.dp else 220.dp)
                 .zIndex(0f),
         )
 
