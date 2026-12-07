@@ -1,0 +1,174 @@
+package com.lionne.tv
+
+import android.util.Log
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.security.SecureRandom
+import java.util.Base64
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * API locale de la télécommande Clairine. Aucun contrôle n'est accepté avant
+ * association par le code visible sur la TV. Ne dépend d'aucun serveur cloud.
+ */
+internal class CompanionServer(
+    private val onCommand: (type: String, value: String) -> String,
+) {
+    companion object { const val PORT = 8877 }
+    private val random = SecureRandom()
+    val pin: String = (100000 + random.nextInt(900000)).toString()
+    private val token = ByteArray(32).also(random::nextBytes).let {
+        Base64.getUrlEncoder().withoutPadding().encodeToString(it)
+    }
+    private val running = AtomicBoolean(false)
+    private val workers = Executors.newFixedThreadPool(3)
+    private val failures = mutableMapOf<String, Pair<Int, Long>>()
+    private var socket: ServerSocket? = null
+    private var acceptThread: Thread? = null
+
+    fun start(): Boolean = try {
+        socket = ServerSocket(PORT, 8, InetAddress.getByName("0.0.0.0"))
+        running.set(true)
+        acceptThread = Thread({
+            while (running.get()) {
+                try {
+                    val peer = socket?.accept() ?: break
+                    workers.execute { handle(peer) }
+                } catch (e: Exception) {
+                    if (running.get()) Log.w("ClairineRemote", "Connexion refusée", e)
+                }
+            }
+        }, "ClairineRemoteAccept").also { it.isDaemon = true; it.start() }
+        true
+    } catch (e: Exception) {
+        Log.e("ClairineRemote", "Port local indisponible", e)
+        false
+    }
+
+    fun stop() {
+        running.set(false)
+        runCatching { socket?.close() }
+        workers.shutdownNow()
+        acceptThread?.interrupt()
+    }
+
+    private fun handle(peer: Socket) {
+        peer.use { client ->
+            try {
+                client.soTimeout = 4000
+                val ip = client.inetAddress
+                if (!ip.isSiteLocalAddress && !ip.isLoopbackAddress) {
+                    respond(client, 403, JSONObject().put("error", "Réseau local uniquement"))
+                    return
+                }
+                val input = BufferedReader(InputStreamReader(client.getInputStream(), Charsets.UTF_8))
+                val requestLine = input.readLine() ?: return
+                val parts = requestLine.split(" ")
+                if (parts.size < 2) return
+                val method = parts[0]
+                val route = parts[1]
+                var length = 0
+                var auth = ""
+                var headers = 0
+                while (true) {
+                    val header = input.readLine() ?: return
+                    if (header.isEmpty()) break
+                    if (++headers > 32 || header.length > 2048) return
+                    when {
+                        header.startsWith("Content-Length:", true) ->
+                            length = header.substringAfter(':').trim().toIntOrNull() ?: return
+                        header.startsWith("X-Clairine-Token:", true) ->
+                            auth = header.substringAfter(':').trim()
+                    }
+                }
+                if (length !in 0..4096) {
+                    respond(client, 413, JSONObject().put("error", "Message trop long"))
+                    return
+                }
+                val chars = CharArray(length)
+                var received = 0
+                while (received < length) {
+                    val n = input.read(chars, received, length - received)
+                    if (n <= 0) return
+                    received += n
+                }
+                val body = if (length > 0) JSONObject(String(chars)) else JSONObject()
+                if (route == "/health" && method == "GET") {
+                    respond(client, 200, JSONObject().put("app", "Clairine TV").put("version", 1))
+                    return
+                }
+                if (route == "/pair" && method == "POST") {
+                    val host = ip.hostAddress.orEmpty()
+                    val now = System.currentTimeMillis()
+                    val state = synchronized(failures) { failures[host] }
+                    if (state != null && state.first >= 5 && now - state.second < 60000) {
+                        respond(client, 429, JSONObject().put("error", "Trop de tentatives. Réessaie dans une minute."))
+                        return
+                    }
+                    if (body.optString("pin") != pin) {
+                        synchronized(failures) {
+                            val count = if (state == null || now - state.second > 60000) 1 else state.first + 1
+                            failures[host] = count to now
+                        }
+                        respond(client, 403, JSONObject().put("error", "Code incorrect"))
+                        return
+                    }
+                    synchronized(failures) { failures.remove(host) }
+                    respond(client, 200, JSONObject().put("token", token).put("status", "paired"))
+                    return
+                }
+                // Compare exact bearer token; un téléphone non associé ne pilote jamais la TV.
+                if (auth != token || !running.get()) {
+                    respond(client, 401, JSONObject().put("error", "Associe le téléphone sur la TV"))
+                    return
+                }
+                when {
+                    route == "/key" && method == "POST" -> {
+                        val value = body.optString("key")
+                        if (value !in setOf("up", "down", "left", "right", "ok", "back", "home")) {
+                            respond(client, 400, JSONObject().put("error", "Touche inconnue"))
+                        } else {
+                            respond(client, 200, JSONObject().put("reply", onCommand("key", value)))
+                        }
+                    }
+                    route == "/claire" && method == "POST" -> {
+                        val phrase = body.optString("text").trim().take(400)
+                        if (phrase.isBlank()) {
+                            respond(client, 400, JSONObject().put("error", "Demande vide"))
+                        } else {
+                            respond(client, 200, JSONObject().put("reply", onCommand("claire", phrase)))
+                        }
+                    }
+                    else -> respond(client, 404, JSONObject().put("error", "Commande inconnue"))
+                }
+            } catch (e: Exception) {
+                Log.w("ClairineRemote", "Requête rejetée", e)
+                runCatching { respond(client, 400, JSONObject().put("error", "Requête invalide")) }
+            }
+        }
+    }
+
+    private fun respond(socket: Socket, status: Int, json: JSONObject) {
+        val bytes = json.toString().toByteArray(Charsets.UTF_8)
+        val label = when (status) {
+            200 -> "OK"
+            400 -> "Bad Request"
+            401 -> "Unauthorized"
+            403 -> "Forbidden"
+            404 -> "Not Found"
+            413 -> "Payload Too Large"
+            429 -> "Too Many Requests"
+            else -> "Error"
+        }
+        val header = "HTTP/1.1 $status $label\r\nContent-Type: application/json; charset=utf-8\r\n" +
+            "Cache-Control: no-store\r\nConnection: close\r\nContent-Length: ${bytes.size}\r\n\r\n"
+        socket.getOutputStream().write(header.toByteArray(Charsets.US_ASCII))
+        socket.getOutputStream().write(bytes)
+        socket.getOutputStream().flush()
+    }
+}
