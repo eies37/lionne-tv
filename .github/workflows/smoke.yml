@@ -69,3 +69,61 @@ jobs:
           name: smoke-test
           path: smoke-output/
           if-no-files-found: ignore
+
+  # Clairine sur téléphone : même principe, sur un émulateur de téléphone, au doigt.
+  smoke-phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Activer KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: APK de debug (téléphone)
+        run: ./gradlew --stacktrace :phone:assembleDebug
+
+      - name: Lancer Clairine sur un émulateur de téléphone
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          profile: pixel_4
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash .github/scripts/smoke-phone.sh
+
+      - name: Captures dans le journal
+        if: always()
+        run: |
+          python3 -m pip install --quiet --user --break-system-packages pillow || exit 0
+          python3 - <<'PY'
+          import base64, glob, io, os
+          from PIL import Image
+          for path in sorted(glob.glob("smoke-phone-output/*.png")):
+              image = Image.open(path).convert("RGB")
+              image.thumbnail((720, 720))
+              buffer = io.BytesIO()
+              image.save(buffer, "JPEG", quality=70)
+              print("=== CAPTURE " + os.path.basename(path)[:-4] + " ===")
+              print(base64.b64encode(buffer.getvalue()).decode())
+              print("=== FIN ===")
+          PY
+
+      - name: Captures et journaux
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-phone
+          path: smoke-phone-output/
+          if-no-files-found: ignore

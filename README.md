@@ -26,6 +26,26 @@ Chaque version de test est publiée dans l'onglet **Releases** du dépôt. Sur l
 
 (par exemple `v0.1.0-test1`). Autorisez Downloader à installer des applications quand la TV le demande.
 
+## Clairine sur téléphone et tablette
+
+Le module `phone` est la version Android de Clairine TV pour les écrans tactiles : mêmes listes M3U, même guide des programmes, même Claire, même Gaming Hub et mêmes réglages que la TV, au doigt.
+
+**Installer :** dans **Actions**, artefact `clairine-phone-debug-apk` (ou `clairine-phone.apk` dans **Releases**), puis ouvrez le fichier sur le téléphone et autorisez l'installation.
+
+| Onglet | Contenu |
+|--------|---------|
+| Accueil | Heure, barre « Demande à Claire » (texte ou micro), raccourcis épinglés, favoris, direct, films à la une |
+| TV / Films | Une rangée par catégorie. Appui : lire. Appui long : favoris |
+| Jeux | Jeux installés, Xbox Cloud Gaming, GeForce NOW, Luna (dans l'application si elle est installée, sinon dans le navigateur), Steam Link |
+| Applis | Toutes les applications de A à Z, avec recherche. Appui long : épingler à l'accueil |
+| Réglages | Voix de Claire, télécommande de la TV, listes M3U, lanceur, profils d'affichage, sources indisponibles |
+
+**Lecteur :** la vidéo passe en paysage. Un appui affiche les commandes ; en vidéo, double appui à gauche ou à droite pour reculer ou avancer de 10 s, barre de progression ; en direct, glisser vers le haut ou le bas change de chaîne.
+
+**Mode lanceur (« nouveau système ») :** Réglages → **Lanceur par défaut** → Activer, puis choisissez **Clairine** comme application d'accueil. La touche Accueil du téléphone ramène alors à l'accueil de Clairine, Retour ne le quitte jamais, et l'onglet Applis remplace le tiroir d'applications. Pour revenir en arrière : Réglages → Lanceur par défaut → Désactiver (ou choisir un autre écran d'accueil dans les paramètres Android).
+
+Sur tablette (600 dp et plus), les onglets passent dans un rail à gauche et les vignettes s'agrandissent.
+
 ## Publier une version signée (eies37)
 
 1. Créez une fois la clé de signature, et gardez-la précieusement (sans elle, impossible de mettre à jour l'application) :
@@ -89,13 +109,13 @@ Prérequis : JDK 17 et le SDK Android (Android Studio Ladybug ou plus récent).
 
 ```bash
 ./gradlew test           # tests unitaires
-./gradlew assembleDebug  # APK : app/build/outputs/apk/debug/
+./gradlew assembleDebug  # APK : app/ (TV), mobile/ (télécommande), phone/ (téléphone) → build/outputs/apk/debug/
 ```
 
 ## Architecture modulaire
 
 ```
-app/              assemblage
+app/              assemblage TV     phone/           téléphone et tablette, mode lanceur
 feature/hub       accueil V4       feature/home     accueil classique
 feature/player    lecteur          feature/settings listes M3U
 source/jsoncatalog catalogue JSON  source/m3u       listes IPTV

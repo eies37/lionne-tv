@@ -27,11 +27,12 @@ jobs:
       - name: Tests unitaires
         run: ./gradlew --stacktrace test
 
-      - name: Analyse lint TV et mobile
+      - name: Analyse lint TV, télécommande et téléphone
         run: |
-          ./gradlew --stacktrace :app:lintDebug :mobile:lintDebug || {
+          ./gradlew --stacktrace :app:lintDebug :mobile:lintDebug :phone:lintDebug || {
             cat app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt || true
             cat mobile/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt || true
+            cat phone/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt || true
             exit 1
           }
 
@@ -60,7 +61,7 @@ jobs:
       - name: Taille des APK
         run: |
           echo "### Taille des APK" >> "$GITHUB_STEP_SUMMARY"
-          find app/build/outputs/apk -name '*.apk' -exec du -h {} \; | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY"
+          find app/build/outputs/apk mobile/build/outputs/apk phone/build/outputs/apk -name '*.apk' -exec du -h {} \; | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publier l'APK
         uses: actions/upload-artifact@v4
@@ -74,4 +75,11 @@ jobs:
         with:
           name: clairine-mobile-debug-apk
           path: mobile/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Publier l'APK de Clairine pour téléphone et tablette
+        uses: actions/upload-artifact@v4
+        with:
+          name: clairine-phone-debug-apk
+          path: phone/build/outputs/apk/debug/*.apk
           if-no-files-found: error

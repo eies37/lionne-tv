@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <uses-feature
+        android:name="android.hardware.touchscreen"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
+
+    <!--
+        Applications visibles par Clairine (Android 11+) : toutes celles qu'on peut lancer
+        (tiroir d'applications du lanceur), la dictée de Claire, le navigateur pour le cloud gaming
+        et la télécommande Clairine.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <package android:name="com.lionne.clairine.remote" />
+        <package android:name="com.nvidia.geforcenow" />
+        <package android:name="com.microsoft.xboxcloudgaming" />
+        <package android:name="com.gamepass" />
+        <package android:name="com.amazon.luna" />
+        <package android:name="com.valvesoftware.steamlink" />
+    </queries>
+
+    <!-- usesCleartextTraffic : beaucoup de listes IPTV diffusent encore en http. -->
+    <application
+        android:name=".ClairinePhoneApp"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@drawable/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Clairine"
+        android:usesCleartextTraffic="true">
+
+        <!--
+            configChanges : la rotation (lecteur en paysage, tablette) ne recrée pas l'activité,
+            la lecture continue sans coupure.
+        -->
+        <activity
+            android:name=".PhoneActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+            Mode lanceur : Clairine comme écran d'accueil du téléphone (touche Accueil).
+            Désactivé par défaut ; activé depuis Réglages → Lanceur par défaut.
+        -->
+        <activity-alias
+            android:name=".ClairineHome"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/launcher_name"
+            android:targetActivity=".PhoneActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+    </application>
+</manifest>

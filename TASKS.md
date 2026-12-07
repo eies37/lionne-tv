@@ -31,6 +31,8 @@ Répartition et suivi des tâches. Chaque tâche a un identifiant `T-xxx` repris
 | T-023 | Profils d'affichage (performances, RAM, pression mémoire) dans les Paramètres V4 | Claude | En revue | T-018 | `clairine-v4-hybrid` | Repris du code de ChatGPT à la demande d'eies37 |
 | T-024 | États colorés de Claire dans `ClaireOrb` (designsystem) | Claude | En revue | T-018 | `clairine-v4-hybrid` | Repris du code de ChatGPT à la demande d'eies37 |
 | T-025 | Identité Clairine (icône, bannière) sur la branche V4 | Claude | En revue | T-018 | `clairine-v4-hybrid` | Icône et bannière de ChatGPT, reprises telles quelles |
+| T-027 | Clairine sur téléphone et tablette : accueil, TV, films, Gaming Hub, applis, réglages, Claire (texte, micro, voix), lecteur tactile, listes M3U | Claude | En revue | T-018 | `claude/T-027-clairine-android` | Module `phone`, réutilise `HubViewModel` |
+| T-028 | Mode lanceur Android sur téléphone : alias `.ClairineHome`, tiroir d'applications A-Z, dock épinglé, touche Accueil | Claude | En revue | T-027 | `claude/T-027-clairine-android` | Désactivé par défaut, activé depuis Réglages |
 
 ## Règles
 
