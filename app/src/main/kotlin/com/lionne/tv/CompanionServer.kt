@@ -3,8 +3,6 @@ package com.lionne.tv
 import android.util.Log
 import android.util.Base64
 import org.json.JSONObject
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -66,19 +64,29 @@ internal class CompanionServer(
                     respond(client, 403, JSONObject().put("error", "Réseau local uniquement"))
                     return
                 }
-                val input = BufferedReader(InputStreamReader(client.getInputStream(), Charsets.UTF_8))
-                val requestLine = input.readLine() ?: return
-                val parts = requestLine.split(" ")
+                // Parse HTTP headers and JSON body as bytes, not UTF-8 characters:
+                // Content-Length is byte-counted and French speech contains multibyte accents.
+                val input = client.getInputStream()
+                val rawHeader = java.io.ByteArrayOutputStream()
+                var matched = 0
+                while (matched < 4 && rawHeader.size() < 8192) {
+                    val byte = input.read()
+                    if (byte < 0) return
+                    rawHeader.write(byte)
+                    matched = if (byte == "\r\n\r\n"[matched].code) matched + 1
+                        else if (byte == '\r'.code) 1 else 0
+                }
+                if (matched != 4) return
+                val lines = rawHeader.toString("ISO-8859-1").split("\r\n")
+                val parts = lines.firstOrNull()?.split(" ") ?: return
                 if (parts.size < 2) return
                 val method = parts[0]
                 val route = parts[1]
                 var length = 0
                 var auth = ""
-                var headers = 0
-                while (true) {
-                    val header = input.readLine() ?: return
-                    if (header.isEmpty()) break
-                    if (++headers > 32 || header.length > 2048) return
+                if (lines.size > 35) return
+                for (header in lines.drop(1)) {
+                    if (header.length > 2048) return
                     when {
                         header.startsWith("Content-Length:", true) ->
                             length = header.substringAfter(':').trim().toIntOrNull() ?: return
@@ -90,14 +98,14 @@ internal class CompanionServer(
                     respond(client, 413, JSONObject().put("error", "Message trop long"))
                     return
                 }
-                val chars = CharArray(length)
+                val bytes = ByteArray(length)
                 var received = 0
                 while (received < length) {
-                    val n = input.read(chars, received, length - received)
+                    val n = input.read(bytes, received, length - received)
                     if (n <= 0) return
                     received += n
                 }
-                val body = if (length > 0) JSONObject(String(chars)) else JSONObject()
+                val body = if (length > 0) JSONObject(String(bytes, Charsets.UTF_8)) else JSONObject()
                 if (route == "/health" && method == "GET") {
                     respond(client, 200, JSONObject().put("app", "Clairine TV").put("version", 1))
                     return
