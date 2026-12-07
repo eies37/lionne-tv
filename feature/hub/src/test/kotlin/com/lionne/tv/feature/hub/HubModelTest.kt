@@ -66,8 +66,12 @@ class HubModelTest {
         assertEquals(4, gaming[1].items.size)
 
         val groups = appGroups(apps)
-        assertEquals(listOf("Applications TV", "Autres applications"), groups.map { it.title })
+        assertEquals(listOf("Applications TV", "Autres applications", "Sites web"), groups.map { it.title })
         assertEquals(HubAction.Launch("com.files"), groups[1].items.single().action)
+        assertEquals(
+            HubAction.OpenService("FreeOnlineK", "https://freeonlinek.top/"),
+            groups[2].items.single().action,
+        )
         assertEquals("Recherche des applications…", appGroups(null).single().emptyMessage)
     }
 
@@ -123,3 +127,4 @@ class HubModelTest {
         assertTrue(kotlin.math.cos(OrbitGeometry.angle(1f, 6)) > 0f)
     }
 }
+
