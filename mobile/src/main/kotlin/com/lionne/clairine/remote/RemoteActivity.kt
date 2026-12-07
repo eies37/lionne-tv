@@ -51,6 +51,8 @@ class RemoteActivity : Activity() {
     private var token = ""
     private var tts: TextToSpeech? = null
     private var voiceReady = false
+    private var voiceSettingsOpened = false
+    private var useOfflineVoice = true
     private lateinit var neuralVoice: NeuralClaireVoice
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -138,6 +140,31 @@ class RemoteActivity : Activity() {
             }
         }
         root.addView(speechMode)
+        root.addView(text("VOIX GRATUITE · SANS CLÉ API", 17, true, Color.rgb(105, 227, 255)))
+        root.addView(text("Choisis un moteur vocal neuronal local comme Marmalade TTS et sa voix française Kokoro. Aucun compte ni crédit requis.", 12))
+        root.addView(button("INSTALLER UNE VOIX FRANÇAISE GRATUITE") {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
+                    "https://f-droid.org/packages/app.marmalade.tts/"
+                )))
+                voiceSettingsOpened = true
+            } catch (_: Exception) {
+                show("Ouvre F-Droid et recherche Marmalade TTS.")
+            }
+        })
+        root.addView(button("CHOISIR LA VOIX DANS ANDROID") {
+            voiceSettingsOpened = true
+            try {
+                startActivity(Intent("com.android.settings.TTS_SETTINGS"))
+            } catch (_: Exception) {
+                try { startActivity(Intent("android.settings.TTS_SETTINGS")) }
+                catch (_: Exception) { show("Dans Paramètres Android, cherche Synthèse vocale.") }
+            }
+        })
+        root.addView(button("RAFRAÎCHIR ET TESTER LA VOIX GRATUITE") {
+            initOfflineVoice()
+            show("Recherche d'une voix française locale de qualité…")
+        })
         root.addView(text("VOIX NEURONALE · ELEVENLABS V4", 17, true, Color.rgb(105, 227, 255)))
         root.addView(text("Une voix française naturelle, produite en ligne. Nécessite ton compte ElevenLabs et peut consommer des crédits.", 12))
         root.addView(button("CONFIGURER LA VOIX NEURONALE") { configureNeural() })
@@ -167,18 +194,7 @@ class RemoteActivity : Activity() {
         val modeIndex = AdaptiveClaireSpeech.Mode.entries.indexOfFirst { it.name == rememberedMode }
         speechMode.setSelection(modeIndex.coerceAtLeast(0))
 
-        tts = TextToSpeech(this) { result ->
-            if (result == TextToSpeech.SUCCESS) {
-                val engine = tts
-                val french = engine?.voices?.filter { it.locale.language == "fr" && it.quality >= Voice.QUALITY_HIGH }
-                // Refuser une voix de secours standard si aucune voix de haute qualité n'est installée.
-                val best = french?.sortedWith(compareByDescending<Voice> { it.quality }.thenBy { it.isNetworkConnectionRequired })?.firstOrNull()
-                if (best != null && engine.setVoice(best) == TextToSpeech.SUCCESS) voiceReady = true
-                runOnUiThread {
-                    if (!voiceReady) speak.text = "Lire les réponses avec la voix neuronale (ElevenLabs)"
-                }
-            }
-        }
+        initOfflineVoice()
         if (token.isNotBlank()) show("Association précédente restaurée. Recherche de la TV…")
         // Animation de lancement Clairine, sur le téléphone.
         val logo = TextView(this).apply {
@@ -265,10 +281,12 @@ class RemoteActivity : Activity() {
             val reply = json.optString("reply", "Claire n'a pas répondu.")
             show("Claire : " + reply)
             if (speak.isChecked) {
-                if (neuralVoice.configured()) {
+                if (useOfflineVoice && voiceReady) {
+                    tts?.let { AdaptiveClaireSpeech.speak(it, reply, phrase, selectedMode) }
+                } else if (neuralVoice.configured()) {
                     neuralVoice.speak(reply, ::show)
                 } else {
-                    show("Claire : $reply\nConfigure ElevenLabs pour écouter une voix neuronale.")
+                    show("Claire : $reply\nInstalle une voix française haute qualité depuis l'option gratuite, ou configure ElevenLabs.")
                 }
             }
         }
@@ -311,6 +329,44 @@ class RemoteActivity : Activity() {
             }
             .setNegativeButton("Annuler", null)
             .show()
+    }
+
+    /** Relit le moteur de synthèse par défaut après installation ou changement de voix. */
+    private fun initOfflineVoice() {
+        voiceReady = false
+        tts?.stop()
+        tts?.shutdown()
+        tts = null
+        val engine = TextToSpeech(this) { result ->
+            if (result == TextToSpeech.SUCCESS) {
+                val current = tts
+                val french = current?.voices?.filter {
+                    it.locale.language == "fr" && it.quality >= Voice.QUALITY_HIGH
+                }
+                val best = french?.sortedWith(
+                    compareByDescending<Voice> { it.quality }.thenBy { it.isNetworkConnectionRequired }
+                )?.firstOrNull()
+                voiceReady = best != null && current?.setVoice(best) == TextToSpeech.SUCCESS
+            }
+            runOnUiThread {
+                if (voiceReady) {
+                    speak.text = "Lire les réponses avec la voix française gratuite"
+                    show("Voix française haute qualité détectée. Tu peux écouter Claire.")
+                } else {
+                    speak.text = "Lire les réponses (voix de qualité nécessaire)"
+                    show("Aucune voix française haute qualité détectée. Installe Marmalade TTS, active Kokoro Français, puis rafraîchis.")
+                }
+            }
+        }
+        tts = engine
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (voiceSettingsOpened && ::speak.isInitialized) {
+            voiceSettingsOpened = false
+            initOfflineVoice()
+        }
     }
 
     private fun listen() {
