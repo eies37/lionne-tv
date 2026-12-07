@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -94,6 +95,8 @@ fun HubScreen(
     onPlay: (MediaEntry) -> Unit,
     onOpenPlaylists: () -> Unit,
     launcherMode: Boolean,
+    pairingPin: String = "",
+    registerClaireHandler: (((String) -> String)?) -> Unit = {},
     modifier: Modifier = Modifier,
     onOpenWeb: (url: String, title: String) -> Unit = { _, _ -> },
 ) {
@@ -144,6 +147,14 @@ fun HubScreen(
         handle(outcome.event)
     }
 
+    DisposableEffect(viewModel) {
+        registerClaireHandler { request ->
+            askClaire(request)
+            viewModel.state.value.claire.reply
+        }
+        onDispose { registerClaireHandler(null) }
+    }
+
     val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         viewModel.setListening(false)
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
@@ -192,7 +203,7 @@ fun HubScreen(
             Box(Modifier.fillMaxSize()) {
                 SpaceBackground(Modifier.fillMaxSize(), animated = animated, lite = state.visual.lite)
                 Column(Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 18.dp)) {
-                    TopBar(state)
+                    TopBar(state, pairingPin)
                     Row(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -329,7 +340,7 @@ fun HubScreen(
 }
 
 @Composable
-private fun TopBar(state: HubUiState) {
+private fun TopBar(state: HubUiState, pairingPin: String) {
     var clock by remember { mutableStateOf(currentTime()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -373,6 +384,9 @@ private fun TopBar(state: HubUiState) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.size(7.dp).background(Color(0xFF8DFBD9), CircleShape))
             Text("CLAIRE", style = MaterialTheme.typography.labelSmall, color = ClairineColors.TextMuted, letterSpacing = 2.sp)
+        }
+        if (pairingPin.isNotBlank()) {
+            Text("Mobile : $pairingPin", style = MaterialTheme.typography.labelSmall, color = ClairineColors.Cyan)
         }
         Text(clock, style = MaterialTheme.typography.titleMedium, color = Color.White)
     }
