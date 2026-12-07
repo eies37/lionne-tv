@@ -133,7 +133,14 @@ internal fun OrbitCarousel(
             .onFocusChanged { onFocusChanged(it.isFocused) }
             .onKeyEvent { handleKey(it) }
             .focusable()
-            .semantics { contentDescription = group?.title ?: "Orbite" },
+            .semantics {
+                val selectedTitle = items.getOrNull(selected)?.title
+                contentDescription = if (selectedTitle != null) {
+                    "${group?.title ?: "Orbite"} : $selectedTitle, ${selected + 1} sur $count"
+                } else {
+                    group?.emptyMessage ?: "Orbite vide"
+                }
+            },
     ) {
         val density = LocalDensity.current
         val width = constraints.maxWidth.toFloat()
