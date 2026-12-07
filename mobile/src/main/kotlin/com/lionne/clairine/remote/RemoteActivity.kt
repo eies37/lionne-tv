@@ -310,7 +310,7 @@ class RemoteActivity : Activity() {
                     connection.disconnect()
                 }
             } catch (e: Exception) {
-                runOnUiThread { show("Télévision injoignable : " + (e.message ?: "vérifie le Wi-Fi")) }
+                runOnUiThread { show("Télévision injoignable : vérifie que Clairine TV est ouverte et sur le même Wi-Fi.") }
             }
         }
     }
