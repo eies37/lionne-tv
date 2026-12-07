@@ -48,7 +48,9 @@ Décision d'eies37 (2026-11-24) : la première version couvre **tous les types d
 Application **native Kotlin** : Jetpack Compose for TV pour l'interface, Media3/ExoPlayer pour la lecture. Le projet est découpé en **modules Gradle indépendants**.
 
 ```
-app/                    Assemblage : branche les modules entre eux (AppContainer)
+app/                    Assemblage TV : branche les modules entre eux (AppContainer)
+phone/                  Clairine sur téléphone et tablette : écrans tactiles, mode lanceur (PhoneContainer)
+mobile/                 Télécommande Clairine (association, touches, micro de Claire)
 │
 ├── feature/hub         Accueil Clairine V4 (orbite, espaces, Claire) — accueil par défaut
 ├── feature/gamingbrowser Navigateur intégré du Gaming Hub (cloud gaming)
@@ -71,16 +73,16 @@ app/                    Assemblage : branche les modules entre eux (AppContainer
 **Règles de dépendance :**
 - `core/model` et `core/data` sont en Kotlin pur : aucune dépendance Android, testables sur la JVM.
 - Un module `source/*` ne dépend que de `core/data`. Un module `feature/*` ne dépend jamais d'un autre `feature/*` ni d'une `source/*`.
-- Seul `app` connaît tous les modules.
+- Seuls `app` (TV) et `phone` (téléphone) connaissent tous les modules. `phone` réutilise le moteur de `feature/hub` (`HubViewModel`, espaces, cartes, Claire, réglages) et présente ses propres écrans tactiles : une seule logique pour les deux écrans.
 
 ### Comment l'application est modulable
 
 | Je veux… | Ce que je change |
 |----------|------------------|
 | Ajouter, retirer ou désactiver une source | `app/src/main/assets/sources.json` (sans recompiler le code) |
-| Ajouter un **format** de source (Xtream, backend maison…) | Nouveau module `source/<format>` qui implémente `ContentSource` et `SourceFactory`, puis une ligne dans `AppContainer` |
+| Ajouter un **format** de source (Xtream, backend maison…) | Nouveau module `source/<format>` qui implémente `ContentSource` et `SourceFactory`, puis une ligne dans `AppContainer` (TV) et dans `PhoneContainer` (téléphone) |
 | Changer les couleurs ou le nom affiché | `BrandConfig` dans `core/designsystem` |
-| Refaire un écran | Son module `feature/*` uniquement |
+| Refaire un écran | Son module `feature/*` uniquement (écrans du téléphone : `phone/…/ui`) |
 | Changer de moteur de lecture | `core/playback` uniquement |
 | Stocker favoris et positions ailleurs (cloud, compte) | Nouvelle implémentation de `FavoritesStore` / `PlaybackPositionStore`, branchée dans `AppContainer` |
 
@@ -140,6 +142,7 @@ lionne-tv/
 | D-003 | 2026-11-24 | Contenu v1 : direct, vidéo à la demande et listes M3U. Architecture modulaire (modules Gradle, sources déclarées dans `sources.json`) | eies37 |
 | D-004 | 2026-11-24 | Pas de backend en v1 : sources configurables, stockage local. À revoir avec Q3 | Claude (provisoire, en attente d'eies37) |
 | D-005 | 2026-12-06 | Clairine TV V4 : interface spatiale (`feature/hub`) par défaut, accueil classique conservé dans les Paramètres. Claire fonctionne hors ligne (pas de service d'IA externe). Mode lanceur optionnel | eies37 (demande), Claude (mise en œuvre, à valider) |
+| D-006 | 2026-12-07 | Version téléphone et tablette de Clairine (module `phone`), avec un mode lanceur qui en fait l'écran d'accueil Android (désactivé par défaut). Même moteur que l'interface V4 | eies37 (demande), Claude (mise en œuvre, à valider) |
 
 ## 8. Questions ouvertes
 

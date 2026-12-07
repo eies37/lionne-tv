@@ -42,3 +42,6 @@ include(":feature:gamingbrowser") // navigateur intégré du Gaming Hub (cloud g
 
 // Application Android compagnon : télécommande + microphone.
 include(":mobile")
+
+// Clairine sur téléphone et tablette : l'interface V4 au doigt, et mode lanceur (écran d'accueil Android).
+include(":phone")

@@ -57,6 +57,12 @@ data class HubUiState(
     val groupIndex: Int = 0,
     val position: Int = 0,
     val appImages: Map<String, Bitmap> = emptyMap(),
+    /**
+     * Toutes les applications lançables (`null` tant qu'elles ne sont pas chargées) et leur icône
+     * carrée : utilisées par Clairine sur téléphone (tiroir d'applications, dock du lanceur).
+     */
+    val apps: List<HubApp>? = null,
+    val appIcons: Map<String, Bitmap> = emptyMap(),
     val controllers: List<String> = emptyList(),
     val failureCount: Int = 0,
     /** Rendu selon le profil d'affichage et la mémoire de l'appareil. */
@@ -186,9 +192,14 @@ class HubViewModel(
 
     fun toggleFavorite(item: HubItem) {
         val action = item.action as? HubAction.Play ?: return
-        val nowFavorite = favorites.toggle(action.entryId)
+        toggleFavorite(action.entryId, item.title)
+    }
+
+    /** Ajoute ou retire un contenu des favoris, depuis n'importe quel écran (accueil du téléphone…). */
+    fun toggleFavorite(entryId: String, title: String) {
+        val nowFavorite = favorites.toggle(entryId)
         rebuild()
-        notice(if (nowFavorite) "${item.title} ajouté aux favoris." else "${item.title} retiré des favoris.")
+        notice(if (nowFavorite) "$title ajouté aux favoris." else "$title retiré des favoris.")
     }
 
     /** Valide une carte. Renvoie l'action à exécuter par l'écran, ou `null` si tout s'est fait ici. */
@@ -389,6 +400,10 @@ class HubViewModel(
                 groupIndex = index,
                 appImages = installed.orEmpty()
                     .mapNotNull { app -> (app.banner ?: app.icon)?.let { app.packageName to it } }
+                    .toMap(),
+                apps = hubApps,
+                appIcons = installed.orEmpty()
+                    .mapNotNull { app -> (app.icon ?: app.banner)?.let { app.packageName to it } }
                     .toMap(),
                 controllers = controllers,
                 failureCount = failures.size,

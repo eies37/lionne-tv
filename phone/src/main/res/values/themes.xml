@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fond spatial dès le démarrage, avant que Compose ne dessine l'interface. -->
+    <style name="Theme.Clairine" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/clairine_space</item>
+        <item name="android:colorPrimary">@color/clairine_cyan</item>
+        <item name="android:colorAccent">@color/clairine_cyan</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <color name="clairine_space">#FF050A18</color>
+    <color name="clairine_cyan">#FF5EE6F0</color>
+</resources>

@@ -55,7 +55,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk lionne-tv.apk
-          files="lionne-tv.apk"
+          cp phone/build/outputs/apk/debug/phone-debug.apk clairine-phone.apk
+          files="lionne-tv.apk clairine-phone.apk"
           [ -f lionne-tv-release.apk ] && files="$files lionne-tv-release.apk"
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             # Version déjà créée (depuis GitHub, ou par l'autre déclencheur) : on y dépose l'APK.
@@ -67,3 +68,4 @@ jobs:
               --notes "APK de test (debug, non signé pour le Play Store). Sur la TV, avec l'application Downloader : https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/lionne-tv.apk"
           fi
           echo "Lien pour Downloader : https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/lionne-tv.apk" >> "$GITHUB_STEP_SUMMARY"
+          echo "Clairine pour téléphone : https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/clairine-phone.apk" >> "$GITHUB_STEP_SUMMARY"
