@@ -141,6 +141,7 @@ object M3uParser {
             .map { it.uppercase(Locale.ROOT) }
             .firstNotNullOfOrNull {
                 when (it) {
+                    "UK" -> Locale("", "GB").getDisplayCountry(french)
                     "XK" -> "Kosovo"
                     in countryCodes -> Locale("", it).getDisplayCountry(french)
                     else -> null
