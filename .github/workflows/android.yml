@@ -27,8 +27,13 @@ jobs:
       - name: Tests unitaires
         run: ./gradlew --stacktrace test
 
-      - name: Analyse lint (tous les modules)
-        run: ./gradlew --stacktrace :app:lintDebug
+      - name: Analyse lint TV et mobile
+        run: |
+          ./gradlew --stacktrace :app:lintDebug :mobile:lintDebug || {
+            cat app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt || true
+            cat mobile/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt || true
+            exit 1
+          }
 
       - name: Préparer la signature permanente
         env:
