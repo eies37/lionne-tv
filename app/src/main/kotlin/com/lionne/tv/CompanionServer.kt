@@ -4,6 +4,9 @@ import android.util.Log
 import android.util.Base64
 import org.json.JSONObject
 import java.net.InetAddress
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.SocketTimeoutException
 import java.net.ServerSocket
 import java.net.Socket
 import java.security.SecureRandom
@@ -28,6 +31,8 @@ internal class CompanionServer(
     private val failures = mutableMapOf<String, Pair<Int, Long>>()
     private var socket: ServerSocket? = null
     private var acceptThread: Thread? = null
+    private var discoverySocket: DatagramSocket? = null
+    private var discoveryThread: Thread? = null
 
     fun start(): Boolean = try {
         socket = ServerSocket(PORT, 8, InetAddress.getByName("0.0.0.0"))
@@ -42,6 +47,33 @@ internal class CompanionServer(
                 }
             }
         }, "ClairineRemoteAccept").also { it.isDaemon = true; it.start() }
+        // Découverte automatique : le téléphone n'a jamais besoin d'afficher l'adresse IP.
+        // Uniquement un identifiant de service, aucun secret ni jeton transmis.
+        try {
+            discoverySocket = DatagramSocket(PORT + 1).apply { soTimeout = 1000 }
+            discoveryThread = Thread({
+                val incoming = ByteArray(128)
+                while (running.get()) {
+                    try {
+                        val packet = DatagramPacket(incoming, incoming.size)
+                        discoverySocket?.receive(packet) ?: break
+                        val sender = packet.address
+                        if (!sender.isSiteLocalAddress && !sender.isLoopbackAddress) continue
+                        val request = String(packet.data, 0, packet.length, Charsets.UTF_8)
+                        if (request == "CLAIRINE_DISCOVER_V1") {
+                            val response = "CLAIRINE_TV_V1".toByteArray(Charsets.UTF_8)
+                            discoverySocket?.send(DatagramPacket(response, response.size, sender, packet.port))
+                        }
+                    } catch (_: SocketTimeoutException) {
+                        // Réveil périodique pour observer stop().
+                    } catch (e: Exception) {
+                        if (running.get()) Log.w("ClairineRemote", "Découverte indisponible", e)
+                    }
+                }
+            }, "ClairineRemoteDiscovery").also { it.isDaemon = true; it.start() }
+        } catch (e: Exception) {
+            Log.w("ClairineRemote", "UDP discovery indisponible (la télécommande peut réessayer)", e)
+        }
         true
     } catch (e: Exception) {
         Log.e("ClairineRemote", "Port local indisponible", e)
@@ -51,8 +83,10 @@ internal class CompanionServer(
     fun stop() {
         running.set(false)
         runCatching { socket?.close() }
+        runCatching { discoverySocket?.close() }
         workers.shutdownNow()
         acceptThread?.interrupt()
+        discoveryThread?.interrupt()
     }
 
     private fun handle(peer: Socket) {
