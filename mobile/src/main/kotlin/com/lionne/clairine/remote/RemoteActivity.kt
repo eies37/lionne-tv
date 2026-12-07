@@ -194,7 +194,7 @@ class RemoteActivity : Activity() {
 
     private fun validIp(value: String): Boolean {
         val parts = value.split('.')
-        return parts.size == 4 && parts.all { it.toIntOrNull() in 0..255 }
+        return parts.size == 4 && parts.all { (it.toIntOrNull() ?: -1) in 0..255 }
     }
     private fun show(message: String) { status.text = message }
     private fun px(v: Int) = (resources.displayMetrics.density * v).toInt()
