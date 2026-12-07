@@ -100,7 +100,8 @@ fun HexRailButton(
  * Sans image, ou si elle ne charge pas : initiales sur un dégradé propre au titre.
  * Non focalisable : c'est l'orbite qui gère la télécommande.
  *
- * @param fitImage logo à contenir (chaînes) plutôt qu'affiche à recadrer.
+ * @param fitImage réserve davantage d'espace pour un logo ; affiches et logos gardent
+ * leurs proportions dans l'hexagone (pas de découpe des personnages ni du texte).
  */
 @Composable
 fun HexMediaTile(
@@ -143,8 +144,18 @@ fun HexMediaTile(
                     ),
                 ),
         ) {
-            val imageModifier = if (fitImage) Modifier.fillMaxSize().padding(22.dp) else Modifier.fillMaxSize()
-            val scale = if (fitImage) ContentScale.Fit else ContentScale.Crop
+            // Les affiches sont souvent verticales : Crop coupait les visages dans
+            // l'hexagone. Conserver l'affiche entière avec un fond dégradé derrière.
+            // Le bas reste libre pour le titre, et les logos gardent une marge supérieure.
+            val imageModifier = Modifier
+                .fillMaxSize()
+                .padding(
+                    start = if (fitImage) 18.dp else 7.dp,
+                    top = if (fitImage) 18.dp else 7.dp,
+                    end = if (fitImage) 18.dp else 7.dp,
+                    bottom = if (fitImage) 24.dp else 32.dp,
+                )
+            val scale = ContentScale.Fit
             if (bitmap != null) {
                 Image(bitmap = bitmap, contentDescription = null, contentScale = scale, modifier = imageModifier)
             } else if (imageUrl != null) {
@@ -189,8 +200,8 @@ fun HexMediaTile(
         }
         Text(
             text = title,
-            fontSize = 11.sp,
-            lineHeight = 13.sp,
+            fontSize = 12.sp,
+            lineHeight = 14.sp,
             fontWeight = FontWeight.SemiBold,
             color = Color.White,
             textAlign = TextAlign.Center,
