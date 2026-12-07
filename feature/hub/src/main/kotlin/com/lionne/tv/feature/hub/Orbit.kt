@@ -47,6 +47,7 @@ import com.lionne.tv.core.designsystem.ClaireOrb
 import com.lionne.tv.core.designsystem.ClairineColors
 import com.lionne.tv.core.designsystem.HexMediaTile
 import kotlin.math.abs
+import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -132,14 +133,21 @@ internal fun OrbitCarousel(
             .onFocusChanged { onFocusChanged(it.isFocused) }
             .onKeyEvent { handleKey(it) }
             .focusable()
-            .semantics { contentDescription = group?.title ?: "Orbite" },
+            .semantics {
+                val selectedTitle = items.getOrNull(selected)?.title
+                contentDescription = if (selectedTitle != null) {
+                    "${group?.title ?: "Orbite"} : $selectedTitle, ${selected + 1} sur $count"
+                } else {
+                    group?.emptyMessage ?: "Orbite vide"
+                }
+            },
     ) {
         val density = LocalDensity.current
         val width = constraints.maxWidth.toFloat()
         val height = constraints.maxHeight.toFloat()
         val center = Offset(width / 2f, height / 2f - with(density) { 6.dp.toPx() })
-        val radiusX = width * 0.40f
-        val radiusY = height * 0.27f
+        val radiusX = width * 0.37f
+        val radiusY = height * 0.28f
         val tileWidth = with(density) { TileWidth.toPx() }
         val tileHeight = with(density) { TileHeight.toPx() }
         val slots = OrbitGeometry.slots(count)
@@ -159,6 +167,28 @@ internal fun OrbitCarousel(
                 size = Size(radiusX * 2.24f, radiusY * 2.36f),
                 style = Stroke(width = 1.dp.toPx()),
             )
+            // Avec un petit catalogue, garder une orbite vivante sans inventer
+            // ni rendre focalisables de fausses cartes de films.
+            if (count in 1..3) {
+                repeat(8) { index ->
+                    val angle = (index * (2.0 * PI / 8.0) - PI / 2.0).toFloat()
+                    val point = center + Offset(
+                        radiusX * cos(angle),
+                        radiusY * sin(angle),
+                    )
+                    drawCircle(
+                        color = ClairineColors.Cyan.copy(alpha = 0.18f),
+                        radius = 5.dp.toPx(),
+                        center = point,
+                        style = Stroke(width = 1.dp.toPx()),
+                    )
+                    drawCircle(
+                        color = ClairineColors.Cyan.copy(alpha = 0.34f),
+                        radius = 1.6.dp.toPx(),
+                        center = point,
+                    )
+                }
+            }
         }
 
         ClaireOrb(
@@ -169,7 +199,7 @@ internal fun OrbitCarousel(
             modifier = Modifier
                 .align(Alignment.Center)
                 .offset(y = (-6).dp)
-                .size(220.dp)
+                .size(if (count in 1..3) 242.dp else 220.dp)
                 .zIndex(0f),
         )
 
@@ -197,6 +227,7 @@ internal fun OrbitCarousel(
                     isFavorite = item.isFavorite,
                     highlighted = focused && isSelected,
                     fitImage = item.fitImage,
+                    hideTitleWhenImageLoaded = item.imageUrl != null && item.action is HubAction.Play,
                     colorKey = item.key,
                     icon = item.icon,
                     modifier = Modifier
@@ -213,11 +244,11 @@ internal fun OrbitCarousel(
                             val live = offset + (position - rotation)
                             val depth = OrbitGeometry.depth(OrbitGeometry.angle(live, slots))
                             val lift = if (focused && isSelected) 1.14f else 1f
-                            val scale = (0.56f + 0.44f * depth) * lift
+                            val scale = (0.72f + 0.28f * depth) * lift
                             scaleX = scale
                             scaleY = scale
                             val fade = if (windowed) (OrbitGeometry.WINDOW_HALF + 0.8f - abs(live)).coerceIn(0f, 1f) else 1f
-                            alpha = (0.35f + 0.65f * depth) * fade
+                            alpha = (0.52f + 0.48f * depth) * fade
                         },
                 )
             }
@@ -225,5 +256,5 @@ internal fun OrbitCarousel(
     }
 }
 
-private val TileWidth = 92.dp
-private val TileHeight = 106.dp
+private val TileWidth = 104.dp
+private val TileHeight = 120.dp

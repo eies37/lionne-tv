@@ -100,7 +100,10 @@ fun HexRailButton(
  * Sans image, ou si elle ne charge pas : initiales sur un dégradé propre au titre.
  * Non focalisable : c'est l'orbite qui gère la télécommande.
  *
- * @param fitImage logo à contenir (chaînes) plutôt qu'affiche à recadrer.
+ * @param fitImage réserve davantage d'espace pour un logo ; affiches et logos gardent
+ * leurs proportions dans l'hexagone (pas de découpe des personnages ni du texte).
+ * @param hideTitleWhenImageLoaded évite d'imprimer le titre par-dessus une vraie affiche VOD :
+ * son titre reste visible dans le panneau d'information et dans l'état sans image.
  */
 @Composable
 fun HexMediaTile(
@@ -112,6 +115,7 @@ fun HexMediaTile(
     isFavorite: Boolean = false,
     highlighted: Boolean = false,
     fitImage: Boolean = false,
+    hideTitleWhenImageLoaded: Boolean = false,
     colorKey: String = title,
     icon: ClairineIcon? = null,
 ) {
@@ -143,8 +147,22 @@ fun HexMediaTile(
                     ),
                 ),
         ) {
-            val imageModifier = if (fitImage) Modifier.fillMaxSize().padding(22.dp) else Modifier.fillMaxSize()
-            val scale = if (fitImage) ContentScale.Fit else ContentScale.Crop
+            // Les affiches sont souvent verticales : Crop coupait les visages dans
+            // l'hexagone. Conserver l'affiche entière avec un fond dégradé derrière.
+            // Le bas reste libre pour le titre, et les logos gardent une marge supérieure.
+            val imageModifier = Modifier
+                .fillMaxSize()
+                .padding(
+                    start = if (fitImage) 18.dp else 7.dp,
+                    top = if (fitImage) 18.dp else 7.dp,
+                    end = if (fitImage) 18.dp else 7.dp,
+                    bottom = when {
+                        fitImage -> 24.dp
+                        hideTitleWhenImageLoaded && hasImage -> 11.dp
+                        else -> 32.dp
+                    },
+                )
+            val scale = ContentScale.Fit
             if (bitmap != null) {
                 Image(bitmap = bitmap, contentDescription = null, contentScale = scale, modifier = imageModifier)
             } else if (imageUrl != null) {
@@ -175,7 +193,12 @@ fun HexMediaTile(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.78f))),
+                    .background(
+                        Brush.verticalGradient(
+                            0.45f to Color.Transparent,
+                            1f to Color.Black.copy(alpha = if (hasImage && hideTitleWhenImageLoaded) 0.20f else 0.78f),
+                        ),
+                    ),
             )
         }
         Canvas(Modifier.fillMaxSize()) {
@@ -187,20 +210,24 @@ fun HexMediaTile(
                 style = Stroke(width = if (highlighted) 2.dp.toPx() else 1.4.dp.toPx()),
             )
         }
-        Text(
-            text = title,
-            fontSize = 11.sp,
-            lineHeight = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = Color.White,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(start = 14.dp, end = 14.dp, bottom = 24.dp),
-        )
+        // L'affiche VOD possède souvent son propre titre. Conserver le nom en secours
+        // pendant le chargement, et toujours pour les logos et les cartes sans affiche.
+        if (!hideTitleWhenImageLoaded || !hasImage) {
+            Text(
+                text = title,
+                fontSize = 12.sp,
+                lineHeight = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 14.dp, bottom = 24.dp),
+            )
+        }
         if (badge != null) {
             Text(
                 text = badge,
