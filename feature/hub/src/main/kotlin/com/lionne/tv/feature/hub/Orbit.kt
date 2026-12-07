@@ -220,7 +220,7 @@ internal fun OrbitCarousel(
                     isFavorite = item.isFavorite,
                     highlighted = focused && isSelected,
                     fitImage = item.fitImage,
-                    hideTitleWhenImageLoaded = item.imageUrl != null && !item.fitImage && item.action is HubAction.Play,
+                    hideTitleWhenImageLoaded = item.imageUrl != null && item.action is HubAction.Play,
                     colorKey = item.key,
                     icon = item.icon,
                     modifier = Modifier
