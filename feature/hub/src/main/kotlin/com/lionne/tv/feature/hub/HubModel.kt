@@ -230,6 +230,16 @@ fun appGroups(apps: List<HubApp>?): List<HubGroup> {
     return buildList {
         if (tv.isNotEmpty()) add(HubGroup("apps:tv", "Applications TV", tv.map(::item)))
         if (others.isNotEmpty()) add(HubGroup("apps:other", "Autres applications", others.map(::item)))
+        add(HubGroup("apps:web", "Sites web", listOf(
+            HubItem(
+                key = "web:freeonlinek",
+                title = "FreeOnlineK",
+                kicker = "Site web",
+                icon = ClairineIcon.Apps,
+                actionLabel = "Ouvrir",
+                action = HubAction.OpenService("FreeOnlineK", "https://freeonlinek.top/"),
+            ),
+        )))
     }.ifEmpty { listOf(HubGroup("apps:none", "Applications", emptyList(), "Aucune application à afficher.")) }
 }
 
@@ -391,3 +401,4 @@ fun settingsGroups(
         }
     }
 }
+
