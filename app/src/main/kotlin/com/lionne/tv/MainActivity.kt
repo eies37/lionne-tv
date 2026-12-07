@@ -10,6 +10,24 @@ import java.util.concurrent.atomic.AtomicReference
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -101,11 +119,14 @@ class MainActivity : ComponentActivity() {
         val container = (application as LionneApp).container
         setContent {
             LionneTheme(brand = BrandConfig.Clairine) {
-                LionneNavigation(
-                    container, launcherMode, homePresses,
-                    pairingPin = pairingPin,
-                    registerClaireHandler = { claireHandler = it },
-                )
+                Box(Modifier.fillMaxSize()) {
+                    LionneNavigation(
+                        container, launcherMode, homePresses,
+                        pairingPin = pairingPin,
+                        registerClaireHandler = { claireHandler = it },
+                    )
+                    TvStartupAnimation()
+                }
             }
         }
     }
@@ -120,6 +141,57 @@ class MainActivity : ComponentActivity() {
         if (intent.hasCategory(Intent.CATEGORY_HOME)) {
             launcherMode = true
             homePresses++
+        }
+    }
+}
+
+/** Brève animation Clairine au démarrage de l'application TV. */
+@Composable
+private fun TvStartupAnimation() {
+    var mounted by remember { mutableStateOf(true) }
+    var visible by remember { mutableStateOf(false) }
+    val opacity by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(durationMillis = 450),
+        label = "ClairineStartupOpacity",
+    )
+    LaunchedEffect(Unit) {
+        visible = true
+        delay(1300)
+        visible = false
+        delay(450)
+        mounted = false
+    }
+    if (mounted) {
+        Box(
+            modifier = Modifier.fillMaxSize()
+                .graphicsLayer(alpha = opacity)
+                .background(Color(0xFF050C20)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                BasicText("✦", style = TextStyle(
+                    color = Color(0xFF7BE8FB),
+                    fontSize = 68.sp,
+                    textAlign = TextAlign.Center,
+                ))
+                BasicText("CLAIRINE", style = TextStyle(
+                    color = Color(0xFF87E9FB),
+                    fontSize = 46.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 5.sp,
+                    textAlign = TextAlign.Center,
+                ))
+                BasicText("POWERED BY CLAIRE", style = TextStyle(
+                    color = Color(0xFFBFA8FF),
+                    fontSize = 16.sp,
+                    letterSpacing = 3.sp,
+                    textAlign = TextAlign.Center,
+                ))
+            }
         }
     }
 }
