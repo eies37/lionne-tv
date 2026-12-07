@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.animation.ValueAnimator
 import android.graphics.Typeface
 import android.os.Bundle
 import android.speech.RecognizerIntent
@@ -19,17 +21,25 @@ import android.widget.AdapterView
 import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.FrameLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import org.json.JSONObject
 import java.net.HttpURLConnection
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.net.NetworkInterface
 import java.net.URL
 import java.util.Locale
+import java.util.Collections
 import kotlin.concurrent.thread
 
 /** Application téléphone : association par PIN, télécommande et commandes Claire. */
 class RemoteActivity : Activity() {
-    private lateinit var address: EditText
+    private lateinit var connection: TextView
+    private var discoveredAddress = ""
+    private var discoveryBusy = false
     private lateinit var pin: EditText
     private lateinit var status: TextView
     private lateinit var request: EditText
@@ -48,21 +58,28 @@ class RemoteActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(px(22), px(22), px(22), px(22))
-            setBackgroundColor(Color.rgb(7, 16, 36))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(5, 12, 31), Color.rgb(10, 26, 51), Color.rgb(15, 11, 34)))
         }
-        setContentView(ScrollView(this).apply { addView(root) })
-        root.addView(text("CLAIRINE", 32, true, Color.rgb(105, 227, 255)))
-        root.addView(text("TÉLÉCOMMANDE · CLAIRE IA", 13, true, Color.rgb(181, 169, 233)))
-        root.addView(text("Téléphone et Fire TV sur le même Wi-Fi", 14))
-        address = field("Adresse IP de ta télévision", "192.168.1.125").also(root::addView)
+        val holder = FrameLayout(this)
+        val scroll = ScrollView(this).apply { addView(root) }
+        holder.addView(scroll)
+        setContentView(holder)
+        root.addView(text("✦  CLAIRINE", 34, true, Color.rgb(105, 227, 255)))
+        root.addView(text("MOBILE  /  CONNECTÉ À CLAIRE", 13, true, Color.rgb(181, 169, 233)))
+        root.addView(text("CONNEXION SANS FIL", 16, true, Color.rgb(105, 227, 255)))
+        connection = text("Recherche de la télévision sur ton Wi-Fi…", 14)
+        root.addView(connection)
+        root.addView(button("↻  RECHERCHER CLAIRINE TV") { discover() })
+        root.addView(text("Aucune adresse IP à saisir : la TV est détectée automatiquement.", 12))
         pin = field("Code à 6 chiffres affiché sur la TV", "").apply {
             inputType = InputType.TYPE_CLASS_NUMBER
         }.also(root::addView)
         root.addView(button("ASSOCIER LA TÉLÉCOMMANDE") {
-            val host = address.text.toString().trim()
+            val host = discoveredAddress.ifBlank { pairedAddress }
             val pass = pin.text.toString().trim()
             if (!validIp(host) || !pass.matches(Regex("[0-9]{6}"))) {
-                show("Indique une adresse IPv4 locale et le code à 6 chiffres.")
+                show("Ouvre Clairine TV, lance la recherche, puis saisis son code à 6 chiffres.")
             } else {
                 call(host, "/pair", JSONObject().put("pin", pass), false) { json ->
                     token = json.optString("token")
@@ -131,7 +148,7 @@ class RemoteActivity : Activity() {
 
         val prefs = getPreferences(MODE_PRIVATE)
         val savedIp = prefs.getString("ip", "") ?: ""
-        if (savedIp.isNotBlank()) address.setText(savedIp)
+        if (savedIp.isNotBlank()) connection.text = "Dernière télévision mémorisée"
         pairedAddress = savedIp
         token = prefs.getString("token", "") ?: ""
         val rememberedMode = prefs.getString("voice_mode", AdaptiveClaireSpeech.Mode.AUTO.name)
@@ -151,7 +168,80 @@ class RemoteActivity : Activity() {
                 }
             }
         }
-        if (token.isNotBlank()) show("Ancienne association enregistrée. Essaie une commande.")
+        if (token.isNotBlank()) show("Association précédente restaurée. Recherche de la TV…")
+        // Animation de lancement Clairine, sur le téléphone.
+        val logo = TextView(this).apply {
+            text = "✦\nCLAIRINE\nMOBILE"
+            gravity = Gravity.CENTER
+            textSize = 31f
+            letterSpacing = 0.13f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.rgb(105, 227, 255))
+            setBackgroundColor(Color.rgb(5, 11, 29))
+        }
+        holder.addView(logo, FrameLayout.LayoutParams(-1, -1))
+        logo.alpha = 0f
+        logo.scaleX = 0.85f
+        logo.scaleY = 0.85f
+        logo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(650).withEndAction {
+            logo.postDelayed({
+                logo.animate().alpha(0f).setDuration(420).withEndAction {
+                    holder.removeView(logo)
+                }.start()
+            }, 550)
+        }.start()
+        discover()
+    }
+
+    /** Diffuse une requête locale et détecte la TV sans exposer son IP à l'écran. */
+    private fun discover() {
+        if (discoveryBusy) return
+        discoveryBusy = true
+        connection.text = "Recherche de Clairine TV…"
+        thread(name = "ClairineDiscovery") {
+            var host = ""
+            try {
+                DatagramSocket().use { socket ->
+                    socket.broadcast = true
+                    socket.soTimeout = 2400
+                    val data = "CLAIRINE_DISCOVER_V1".toByteArray(Charsets.UTF_8)
+                    val destinations = mutableSetOf("255.255.255.255")
+                    Collections.list(NetworkInterface.getNetworkInterfaces()).forEach { network ->
+                        if (network.isUp && !network.isLoopback) {
+                            network.interfaceAddresses.mapNotNull { it.broadcast?.hostAddress }
+                                .forEach { destinations.add(it) }
+                        }
+                    }
+                    destinations.forEach { ip ->
+                        runCatching {
+                            socket.send(DatagramPacket(data, data.size, InetAddress.getByName(ip), 8878))
+                        }
+                    }
+                    val result = ByteArray(128)
+                    val response = DatagramPacket(result, result.size)
+                    socket.receive(response)
+                    if (String(response.data, 0, response.length, Charsets.UTF_8) == "CLAIRINE_TV_V1") {
+                        host = response.address.hostAddress.orEmpty()
+                    }
+                }
+            } catch (_: Exception) {
+                // Une box peut bloquer le broadcast ; conserver l'association précédente.
+            }
+            runOnUiThread {
+                discoveryBusy = false
+                if (host.isNotBlank()) {
+                    discoveredAddress = host
+                    connection.text = "●  Clairine TV détectée"
+                    show("TV détectée. Saisis le code affiché à l'écran pour l'associer.")
+                } else if (pairedAddress.isNotBlank()) {
+                    connection.text = "●  Dernière télévision enregistrée"
+                    show("Détection automatique indisponible. Réessaie avec Clairine TV ouverte.")
+                } else {
+                    connection.text = "○  Télévision non détectée"
+                    show("Vérifie que la Fire TV et le téléphone sont sur le même Wi-Fi.")
+                }
+            }
+        }
     }
 
     private fun key(value: String) {
@@ -253,7 +343,22 @@ class RemoteActivity : Activity() {
     private fun button(label: String, action: () -> Unit) = Button(this).apply {
         text = label
         isAllCaps = false
-        setOnClickListener { action() }
+        setTextColor(Color.WHITE)
+        setTypeface(null, Typeface.BOLD)
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.rgb(19, 84, 119), Color.rgb(38, 41, 101))
+        ).apply {
+            cornerRadius = px(16).toFloat()
+            setStroke(px(1), Color.rgb(93, 197, 233))
+        }
+        minHeight = px(55)
+        setOnClickListener {
+            animate().scaleX(0.95f).scaleY(0.95f).setDuration(80).withEndAction {
+                animate().scaleX(1f).scaleY(1f).setDuration(100).start()
+            }.start()
+            action()
+        }
     }
 
     override fun onDestroy() {
