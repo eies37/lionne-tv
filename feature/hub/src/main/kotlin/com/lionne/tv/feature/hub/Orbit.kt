@@ -197,6 +197,7 @@ internal fun OrbitCarousel(
                     isFavorite = item.isFavorite,
                     highlighted = focused && isSelected,
                     fitImage = item.fitImage,
+                    hideTitleWhenImageLoaded = item.imageUrl != null && !item.fitImage && item.action is HubAction.Play,
                     colorKey = item.key,
                     icon = item.icon,
                     modifier = Modifier
@@ -213,11 +214,11 @@ internal fun OrbitCarousel(
                             val live = offset + (position - rotation)
                             val depth = OrbitGeometry.depth(OrbitGeometry.angle(live, slots))
                             val lift = if (focused && isSelected) 1.14f else 1f
-                            val scale = (0.66f + 0.34f * depth) * lift
+                            val scale = (0.72f + 0.28f * depth) * lift
                             scaleX = scale
                             scaleY = scale
                             val fade = if (windowed) (OrbitGeometry.WINDOW_HALF + 0.8f - abs(live)).coerceIn(0f, 1f) else 1f
-                            alpha = (0.35f + 0.65f * depth) * fade
+                            alpha = (0.52f + 0.48f * depth) * fade
                         },
                 )
             }
