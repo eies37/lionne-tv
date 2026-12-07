@@ -119,11 +119,21 @@ shot 02-tv
 # 3. Lecture d'une chaîne, puis zapping en glissant vers le haut
 tap tv.xml "Direct de test HLS" 4
 played "demo:test-live-akamai" "Lecteur (direct)"
-dump_ui player.xml
-expect player.xml "Direct de test HLS" "Lecteur (titre)"
-shot 03-lecteur
 size=$(screen_size)
 w=${size%x*}; h=${size#*x}
+# Les commandes se masquent seules pendant la lecture : un appui au centre les rappelle.
+show_controls() { # $1 = fichier ; rappelle les commandes si elles sont masquées
+  dump_ui "$1"
+  if ! grep -qF 'content-desc="Retour"' "$OUT/$1"; then
+    adb shell input tap $((h / 2)) $((w / 2))
+    sleep 1
+    dump_ui "$1"
+  fi
+}
+show_controls player.xml
+expect player.xml "Direct de test HLS" "Lecteur (titre)"
+expect player.xml "Chaîne suivante" "Lecteur (commandes du direct)"
+shot 03-lecteur
 # Le lecteur passe en paysage : on glisse au milieu de l'écran, dans le sens de la hauteur actuelle.
 adb shell input swipe $((w / 2)) $((h * 3 / 4)) $((w / 2)) $((h / 4)) 250
 adb shell input swipe $((h / 2)) $((w * 3 / 4)) $((h / 2)) $((w / 4)) 250
@@ -151,7 +161,8 @@ shot 05-films
 tap vod.xml "Tears of Steel" 4
 played "demo:tears-of-steel" "Lecteur (film)"
 sleep 6
-dump_ui vod-playing.xml
+show_controls vod-playing.xml
+expect vod-playing.xml "Avancer de 10 secondes" "Lecteur (commandes du film)"
 shot 06-film
 key KEYCODE_BACK 3
 

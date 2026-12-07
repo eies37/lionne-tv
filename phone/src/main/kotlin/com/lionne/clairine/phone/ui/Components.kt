@@ -27,12 +27,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -276,12 +278,26 @@ fun MediaTile(
                         contentScale = ContentScale.Fit,
                     )
                 }
-                imageUrl != null -> AsyncImage(
-                    model = imageUrl,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize().padding(if (fitImage) 14.dp else 0.dp),
-                    contentScale = if (fitImage) ContentScale.Fit else ContentScale.Crop,
-                )
+                imageUrl != null -> {
+                    // Une image d'une autre forme que la vignette (affiche paysage dans un cadre
+                    // portrait…) est montrée en entier plutôt que coupée.
+                    var mismatched by remember(imageUrl) { mutableStateOf(false) }
+                    val portraitFrame = imageHeight > width
+                    AsyncImage(
+                        model = imageUrl,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize().padding(if (fitImage) 14.dp else 0.dp),
+                        contentScale = if (fitImage || mismatched) ContentScale.Fit else ContentScale.Crop,
+                        onSuccess = { success ->
+                            val size = success.painter.intrinsicSize
+                            if (size.isSpecified && size.height > 0f) {
+                                val landscapeImage = size.width > size.height * ASPECT_TOLERANCE
+                                val portraitImage = size.height > size.width * ASPECT_TOLERANCE
+                                mismatched = if (portraitFrame) landscapeImage else portraitImage
+                            }
+                        },
+                    )
+                }
                 icon != null -> ClairineIconView(icon, Modifier.align(Alignment.Center).size(34.dp), ClairineColors.Text)
                 else -> PText(
                     text = initials(title),
@@ -435,6 +451,9 @@ fun rememberNow(): Long {
 }
 
 private const val MINUTE_MILLIS = 60_000L
+
+/** Écart toléré entre la forme d'une image et celle de sa vignette avant de la montrer en entier. */
+private const val ASPECT_TOLERANCE = 1.15f
 
 /** Initiales d'un titre : « Big Buck Bunny » → « BB ». */
 fun initials(title: String): String =

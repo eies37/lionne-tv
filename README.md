@@ -42,7 +42,7 @@ Le module `phone` est la version Android de Clairine TV pour les écrans tactile
 
 **Lecteur :** la vidéo passe en paysage. Un appui affiche les commandes ; en vidéo, double appui à gauche ou à droite pour reculer ou avancer de 10 s, barre de progression ; en direct, glisser vers le haut ou le bas change de chaîne.
 
-**Mode lanceur (« nouveau système ») :** Réglages → **Lanceur par défaut** → Activer, puis choisissez **Clairine Lanceur** comme application d'accueil. La touche Accueil du téléphone ramène alors à l'accueil de Clairine, Retour ne le quitte jamais, et l'onglet Applis remplace le tiroir d'applications. Pour revenir en arrière : Réglages → Lanceur par défaut → Désactiver (ou choisir un autre écran d'accueil dans les paramètres Android).
+**Mode lanceur (« nouveau système ») :** Réglages → **Lanceur par défaut** → Activer, puis choisissez **Clairine** comme application d'accueil. La touche Accueil du téléphone ramène alors à l'accueil de Clairine, Retour ne le quitte jamais, et l'onglet Applis remplace le tiroir d'applications. Pour revenir en arrière : Réglages → Lanceur par défaut → Désactiver (ou choisir un autre écran d'accueil dans les paramètres Android).
 
 Sur tablette (600 dp et plus), les onglets passent dans un rail à gauche et les vignettes s'agrandissent.
 
