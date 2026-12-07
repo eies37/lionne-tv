@@ -2,6 +2,11 @@ package com.lionne.tv
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.KeyEvent
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -32,6 +37,49 @@ class MainActivity : ComponentActivity() {
 
     /** Incrémenté à chaque appui sur la touche Accueil quand Clairine est le lanceur. */
     private var homePresses by mutableIntStateOf(0)
+    private var pairingPin by mutableStateOf("")
+    private var companionServer: CompanionServer? = null
+    private var claireHandler: ((String) -> String)? = null
+
+    /** Forward commands to the UI thread; never mutate Compose state on the socket thread. */
+    private fun remoteCommand(type: String, value: String): String {
+        val result = AtomicReference("Commande indisponible")
+        val latch = CountDownLatch(1)
+        runOnUiThread {
+            try {
+                result.set(if (type == "claire") {
+                    claireHandler?.invoke(value) ?: "Reviens à l'accueil Clairine pour parler à Claire."
+                } else {
+                    when (value) {
+                        "home" -> homePresses++
+                        "back" -> onBackPressedDispatcher.onBackPressed()
+                        else -> {
+                            val code = when (value) {
+                                "up" -> KeyEvent.KEYCODE_DPAD_UP
+                                "down" -> KeyEvent.KEYCODE_DPAD_DOWN
+                                "left" -> KeyEvent.KEYCODE_DPAD_LEFT
+                                "right" -> KeyEvent.KEYCODE_DPAD_RIGHT
+                                "ok" -> KeyEvent.KEYCODE_DPAD_CENTER
+                                else -> null
+                            }
+                            if (code != null) {
+                                val now = SystemClock.uptimeMillis()
+                                dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0))
+                                dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0))
+                            }
+                        }
+                    }
+                    "Commande reçue"
+                })
+            } catch (e: Exception) {
+                result.set("Commande impossible : " + (e.message ?: "erreur"))
+            } finally {
+                latch.countDown()
+            }
+        }
+        if (!latch.await(4, TimeUnit.SECONDS)) return "La télévision ne répond pas"
+        return result.get()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,12 +95,24 @@ class MainActivity : ComponentActivity() {
                 View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
             )
         launcherMode = intent.hasCategory(Intent.CATEGORY_HOME)
+        companionServer = CompanionServer(::remoteCommand).also { server ->
+            if (server.start()) pairingPin = server.pin
+        }
         val container = (application as LionneApp).container
         setContent {
             LionneTheme(brand = BrandConfig.Clairine) {
-                LionneNavigation(container, launcherMode, homePresses)
+                LionneNavigation(
+                    container, launcherMode, homePresses,
+                    pairingPin = pairingPin,
+                    registerClaireHandler = { claireHandler = it },
+                )
             }
         }
+    }
+
+    override fun onDestroy() {
+        companionServer?.stop()
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -69,7 +129,13 @@ class MainActivity : ComponentActivity() {
  * [homePresses] : la touche Accueil ramène toujours à l'accueil.
  */
 @Composable
-private fun LionneNavigation(container: AppContainer, launcherMode: Boolean, homePresses: Int) {
+private fun LionneNavigation(
+    container: AppContainer,
+    launcherMode: Boolean,
+    homePresses: Int,
+    pairingPin: String,
+    registerClaireHandler: (((String) -> String)?) -> Unit,
+) {
     var playingId by rememberSaveable { mutableStateOf<String?>(null) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var webUrl by rememberSaveable { mutableStateOf<String?>(null) }
@@ -136,6 +202,8 @@ private fun LionneNavigation(container: AppContainer, launcherMode: Boolean, hom
                 onPlay = { playingId = it.id },
                 onOpenPlaylists = { settingsOpen = true },
                 launcherMode = launcherMode,
+                pairingPin = pairingPin,
+                registerClaireHandler = registerClaireHandler,
                 onOpenWeb = { url, title ->
                     webTitle = title
                     webUrl = url
