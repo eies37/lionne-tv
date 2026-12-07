@@ -1,6 +1,7 @@
 package com.lionne.clairine.remote
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
@@ -50,9 +51,11 @@ class RemoteActivity : Activity() {
     private var token = ""
     private var tts: TextToSpeech? = null
     private var voiceReady = false
+    private lateinit var neuralVoice: NeuralClaireVoice
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        neuralVoice = NeuralClaireVoice(this)
         window.statusBarColor = Color.rgb(7, 16, 36)
         window.navigationBarColor = Color.rgb(7, 16, 36)
         val root = LinearLayout(this).apply {
@@ -135,7 +138,16 @@ class RemoteActivity : Activity() {
             }
         }
         root.addView(speechMode)
-        root.addView(button("ÉCOUTER UN EXEMPLE") {
+        root.addView(text("VOIX NEURONALE · ELEVENLABS V4", 17, true, Color.rgb(105, 227, 255)))
+        root.addView(text("Une voix française naturelle, produite en ligne. Nécessite ton compte ElevenLabs et peut consommer des crédits.", 12))
+        root.addView(button("CONFIGURER LA VOIX NEURONALE") { configureNeural() })
+        root.addView(button("TESTER CLAIRE NEURALE") {
+            if (neuralVoice.configured()) neuralVoice.speak(
+                "Bonjour ! Je suis Claire, ton assistante. Contente de te retrouver.",
+                ::show
+            ) else show("Configure d'abord ta clé et ta voix ElevenLabs.")
+        })
+        root.addView(button("ÉCOUTER UN EXEMPLE ANDROID") {
             if (!voiceReady) {
                 show("Installe une voix française haute qualité dans les paramètres vocaux Android.")
             } else {
@@ -163,8 +175,7 @@ class RemoteActivity : Activity() {
                 val best = french?.sortedWith(compareByDescending<Voice> { it.quality }.thenBy { it.isNetworkConnectionRequired })?.firstOrNull()
                 if (best != null && engine.setVoice(best) == TextToSpeech.SUCCESS) voiceReady = true
                 runOnUiThread {
-                    if (!voiceReady) speak.isEnabled = false
-                    if (!voiceReady) speak.text = "Voix haute qualité indisponible : réponses écrites"
+                    if (!voiceReady) speak.text = "Lire les réponses avec la voix neuronale (ElevenLabs)"
                 }
             }
         }
@@ -253,10 +264,53 @@ class RemoteActivity : Activity() {
         call(pairedAddress, "/claire", JSONObject().put("text", phrase), true) { json ->
             val reply = json.optString("reply", "Claire n'a pas répondu.")
             show("Claire : " + reply)
-            if (speak.isChecked && voiceReady) {
-                tts?.let { AdaptiveClaireSpeech.speak(it, reply, phrase, selectedMode) }
+            if (speak.isChecked) {
+                if (neuralVoice.configured()) {
+                    neuralVoice.speak(reply, ::show)
+                } else {
+                    show("Claire : $reply\nConfigure ElevenLabs pour écouter une voix neuronale.")
+                }
             }
         }
+    }
+
+    private fun configureNeural() {
+        val fields = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(20), px(12), px(20), 0)
+        }
+        val secret = EditText(this).apply {
+            hint = "Clé API ElevenLabs"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+        }
+        val voice = EditText(this).apply {
+            hint = "Identifiant de voix française (Voice ID)"
+            setSingleLine(true)
+            setText(neuralVoice.voiceId())
+        }
+        fields.addView(secret)
+        fields.addView(voice)
+        AlertDialog.Builder(this)
+            .setTitle("Voix naturelle de Claire")
+            .setMessage("Tes textes sont envoyés à ElevenLabs pour créer l'audio. La clé est chiffrée sur ton téléphone, jamais intégrée à l'APK. Ne saisis pas une clé que tu souhaites partager.")
+            .setView(fields)
+            .setPositiveButton("Enregistrer") { _, _ ->
+                try {
+                    neuralVoice.save(secret.text.toString(), voice.text.toString())
+                    speak.isChecked = true
+                    show("Voix neuronale configurée. Teste Claire avec le bouton prévu.")
+                } catch (e: Exception) {
+                    show(e.message ?: "Configuration vocale impossible.")
+                }
+            }
+            .setNeutralButton("Effacer la clé") { _, _ ->
+                neuralVoice.clear()
+                speak.isChecked = false
+                show("Clé et choix vocal effacés de l'application.")
+            }
+            .setNegativeButton("Annuler", null)
+            .show()
     }
 
     private fun listen() {
@@ -362,6 +416,7 @@ class RemoteActivity : Activity() {
     }
 
     override fun onDestroy() {
+        neuralVoice.stop()
         tts?.stop()
         tts?.shutdown()
         super.onDestroy()
