@@ -239,6 +239,27 @@ fun GamingBrowserScreen(url: String, title: String, onClose: () -> Unit) {
 }
 
 private class AdFilteringClient(private val enabled: AtomicBoolean) : WebViewClient() {
+    override fun onPageFinished(view: WebView, url: String) {
+        if (Uri.parse(url).host.equals("freeonlinek.top", ignoreCase = true)) {
+            view.evaluateJavascript(
+                """
+                (() => {
+                    const frame = document.getElementById('main-iframe');
+                    if (!frame || frame.offsetHeight > 0) return;
+                    const fit = () => {
+                        if (window.innerHeight > 0) {
+                            frame.style.setProperty('height', window.innerHeight + 'px', 'important');
+                        }
+                    };
+                    fit();
+                    window.addEventListener('resize', fit);
+                })();
+                """.trimIndent(),
+                null,
+            )
+        }
+    }
+
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
         // Keep the address the viewer chose reachable, even when it uses a listed host.
         if (request.isForMainFrame || !enabled.get()) return null
@@ -312,4 +333,5 @@ private const val SCROLL_PX = 72
 private const val EDGE = 0.06f
 private const val FOCUS_ATTEMPTS = 30
 private const val NOTICE_MILLIS = 3_000L
+
 
