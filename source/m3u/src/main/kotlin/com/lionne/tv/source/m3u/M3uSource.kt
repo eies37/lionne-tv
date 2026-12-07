@@ -6,6 +6,8 @@ import com.lionne.tv.core.data.TextLoader
 import com.lionne.tv.core.model.ContentSource
 import com.lionne.tv.core.model.ContentType
 import com.lionne.tv.core.model.MediaEntry
+import java.net.URI
+import java.util.Locale
 
 /** Liste IPTV au format M3U / M3U8 étendu (`#EXTM3U`, `#EXTINF`, `group-title`, `tvg-logo`…). */
 class M3uSource(
@@ -21,8 +23,16 @@ class M3uSource(
 
     override suspend fun load(): List<MediaEntry> {
         val text = loader.load(location)
-        announcedGuides = M3uParser.guideLocations(text)
-        return M3uParser.parse(text, id)
+        val playlistUri = runCatching { URI(location) }.getOrNull()
+        val iptvOrg = playlistUri?.host.equals("iptv-org.github.io", ignoreCase = true)
+        val countryList = playlistUri?.path.orEmpty()
+            .takeIf { iptvOrg && it.startsWith("/iptv/countries/") }
+            ?.substringAfterLast('/')?.substringBeforeLast('.')
+        // The global IPTV-org guide can exceed the heap on Fire TV devices.
+        announcedGuides = M3uParser.guideLocations(text).filterNot {
+            iptvOrg && it == "https://epg.kanya.io/us/guide.xml.gz"
+        }
+        return M3uParser.parse(text, id, iptvOrg, countryList)
     }
 }
 
@@ -40,7 +50,16 @@ object M3uParser {
     private val attributeRegex = Regex("""([A-Za-z0-9_-]+)="([^"]*)"""")
     private val vodExtensions = listOf(".mp4", ".mkv", ".avi", ".mov", ".webm", ".m4v")
 
-    fun parse(text: String, sourceId: String): List<MediaEntry> {
+    private val countryCodes = Locale.getISOCountries().toSet()
+    private val french = Locale.FRENCH
+    private val channelCountry = Regex("""\.([a-zA-Z]{2})(?:@[^@]+)?$""")
+
+    fun parse(
+        text: String,
+        sourceId: String,
+        groupByCountry: Boolean = false,
+        playlistCountry: String? = null,
+    ): List<MediaEntry> {
         val entries = mutableListOf<MediaEntry>()
         val seenUrls = HashSet<String>()
         var pendingInfo: ExtInf? = null
@@ -67,7 +86,9 @@ object M3uParser {
                                 ?: titleFromUrl(url),
                             streamUrl = url,
                             type = guessType(url, info),
-                            category = category,
+                            category = if (groupByCountry) {
+                                countryName(info?.attributes?.get("tvg-id"), playlistCountry)
+                            } else category,
                             sourceId = sourceId,
                             logoUrl = info?.attributes?.get("tvg-logo")?.takeIf { it.isNotBlank() },
                             epgId = info?.attributes?.get("tvg-id")?.takeIf { it.isNotBlank() },
@@ -114,6 +135,19 @@ object M3uParser {
         return ExtInf(title, attributes)
     }
 
+    private fun countryName(channelId: String?, fallback: String?): String {
+        val code = channelId?.let { channelCountry.find(it)?.groupValues?.get(1) }
+        return listOfNotNull(code, fallback)
+            .map { it.uppercase(Locale.ROOT) }
+            .firstNotNullOfOrNull {
+                when (it) {
+                    "XK" -> "Kosovo"
+                    in countryCodes -> Locale("", it).getDisplayCountry(french)
+                    else -> null
+                }
+            } ?: "Pays inconnu"
+    }
+
     private fun guessType(url: String, info: ExtInf?): ContentType {
         val path = url.substringBefore('?').lowercase()
         if (vodExtensions.any { path.endsWith(it) }) return ContentType.VOD
@@ -130,3 +164,4 @@ object M3uParser {
     private fun titleFromUrl(url: String): String =
         url.substringBefore('?').trimEnd('/').substringAfterLast('/').substringBeforeLast('.').ifBlank { url }
 }
+
