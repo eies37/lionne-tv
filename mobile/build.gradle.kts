@@ -22,8 +22,26 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    val keystoreFile = System.getenv("LIONNE_KEYSTORE_FILE")
+    if (keystoreFile != null) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(keystoreFile)
+                storePassword = System.getenv("LIONNE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("LIONNE_KEY_ALIAS")
+                keyPassword = System.getenv("LIONNE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
-        release { isMinifyEnabled = false }
+        debug {
+            if (keystoreFile != null) signingConfig = signingConfigs.getByName("release")
+        }
+        release {
+            if (keystoreFile != null) signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
     }
 }
 
