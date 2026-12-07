@@ -64,8 +64,8 @@ class MainActivity : ComponentActivity() {
                             }
                             if (code != null) {
                                 val now = SystemClock.uptimeMillis()
-                                dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0))
-                                dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0))
+                                window.decorView.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0))
+                                window.decorView.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0))
                             }
                         }
                     }
