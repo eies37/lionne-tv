@@ -254,6 +254,7 @@ private class AdFilteringClient(private val enabled: AtomicBoolean) : WebViewCli
             "adsrvr.org",
             "adsterra.com",
             "doubleclick.net",
+            "focusameneducation.com",
             "googlesyndication.com",
             "googleadservices.com",
             "monetag.com",
