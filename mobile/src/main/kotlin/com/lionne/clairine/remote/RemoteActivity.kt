@@ -13,6 +13,10 @@ import android.text.InputType
 import android.view.Gravity
 import android.widget.Button
 import android.widget.CheckBox
+import android.widget.Spinner
+import android.widget.ArrayAdapter
+import android.widget.AdapterView
+import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -30,6 +34,8 @@ class RemoteActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var request: EditText
     private lateinit var speak: CheckBox
+    private lateinit var speechMode: Spinner
+    private var selectedMode = AdaptiveClaireSpeech.Mode.AUTO
     private var pairedAddress = ""
     private var token = ""
     private var tts: TextToSpeech? = null
@@ -95,6 +101,31 @@ class RemoteActivity : Activity() {
             isChecked = false
         }
         root.addView(speak)
+        root.addView(text("Intonation de Claire", 16, true, Color.rgb(105, 227, 255)))
+        val options = AdaptiveClaireSpeech.Mode.entries
+        speechMode = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@RemoteActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                options.map { it.label },
+            )
+            onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    selectedMode = options[position]
+                    getPreferences(MODE_PRIVATE).edit().putString("voice_mode", selectedMode.name).apply()
+                }
+            }
+        }
+        root.addView(speechMode)
+        root.addView(button("ÉCOUTER UN EXEMPLE") {
+            if (!voiceReady) {
+                show("Installe une voix française haute qualité dans les paramètres vocaux Android.")
+            } else {
+                val demo = "Bonjour ! Je suis Claire. Je m'adapte à ton humeur et à la conversation."
+                tts?.let { AdaptiveClaireSpeech.speak(it, demo, "", selectedMode) }
+            }
+        })
         status = text("Associe d'abord le téléphone à la télévision.", 14)
         root.addView(status)
 
@@ -103,6 +134,9 @@ class RemoteActivity : Activity() {
         if (savedIp.isNotBlank()) address.setText(savedIp)
         pairedAddress = savedIp
         token = prefs.getString("token", "") ?: ""
+        val rememberedMode = prefs.getString("voice_mode", AdaptiveClaireSpeech.Mode.AUTO.name)
+        val modeIndex = AdaptiveClaireSpeech.Mode.entries.indexOfFirst { it.name == rememberedMode }
+        speechMode.setSelection(modeIndex.coerceAtLeast(0))
 
         tts = TextToSpeech(this) { result ->
             if (result == TextToSpeech.SUCCESS) {
@@ -130,8 +164,7 @@ class RemoteActivity : Activity() {
             val reply = json.optString("reply", "Claire n'a pas répondu.")
             show("Claire : " + reply)
             if (speak.isChecked && voiceReady) {
-                tts?.setSpeechRate(0.94f)
-                tts?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "claire-response")
+                tts?.let { AdaptiveClaireSpeech.speak(it, reply, phrase, selectedMode) }
             }
         }
     }
