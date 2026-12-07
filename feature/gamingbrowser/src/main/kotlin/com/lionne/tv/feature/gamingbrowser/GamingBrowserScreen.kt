@@ -11,12 +11,16 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,6 +59,8 @@ import androidx.tv.material3.Text
 import com.lionne.tv.core.designsystem.ClairineClickable
 import com.lionne.tv.core.designsystem.ClairineColors
 import com.lionne.tv.core.designsystem.holoGlass
+import java.io.ByteArrayInputStream
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Navigateur intégré du Gaming Hub, pour les services de cloud gaming sans application sur la TV.
@@ -75,11 +81,15 @@ fun GamingBrowserScreen(url: String, title: String, onClose: () -> Unit) {
     var toolbarFocused by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
     val toolbarFocus = remember { FocusRequester() }
+    var blockAds by rememberSaveable { mutableStateOf(true) }
+    val adFilterEnabled = remember { AtomicBoolean(blockAds) }
 
     val web = remember(url) {
         WebView(context).apply {
             setBackgroundColor(android.graphics.Color.BLACK)
             settings.javaScriptEnabled = true
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            settings.setSupportMultipleWindows(true)
             settings.domStorageEnabled = true
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
@@ -88,7 +98,7 @@ fun GamingBrowserScreen(url: String, title: String, onClose: () -> Unit) {
             settings.allowContentAccess = false
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             CookieManager.getInstance().setAcceptCookie(true)
-            webViewClient = WebViewClient()
+            webViewClient = AdFilteringClient(adFilterEnabled)
             webChromeClient = WebChromeClient()
             isFocusable = true
             isFocusableInTouchMode = true
@@ -176,11 +186,17 @@ fun GamingBrowserScreen(url: String, title: String, onClose: () -> Unit) {
                     .fillMaxWidth()
                     .background(ClairineColors.SpaceDeep)
                     .padding(horizontal = 24.dp, vertical = 10.dp)
-                    .onFocusChanged { toolbarFocused = it.hasFocus },
+                    .onFocusChanged { toolbarFocused = it.hasFocus }
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ToolbarButton("◀ Gaming Hub", onClose, Modifier.focusRequester(toolbarFocus))
+                ToolbarButton("Retour", onClose, Modifier.focusRequester(toolbarFocus))
+                ToolbarButton(if (blockAds) "Anti-pub actif" else "Anti-pub inactif", {
+                    blockAds = !blockAds
+                    adFilterEnabled.set(blockAds)
+                    web.reload()
+                })
                 ToolbarButton("Naviguer dans la page", { web.requestFocus() })
                 ToolbarButton("Curseur", { cursorMode = true })
                 ToolbarButton("Plein écran", { fullscreen = true })
@@ -219,6 +235,34 @@ fun GamingBrowserScreen(url: String, title: String, onClose: () -> Unit) {
                 )
             }
         }
+    }
+}
+
+private class AdFilteringClient(private val enabled: AtomicBoolean) : WebViewClient() {
+    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+        // Keep the address the viewer chose reachable, even when it uses a listed host.
+        if (request.isForMainFrame || !enabled.get()) return null
+        val host = request.url.host?.trimEnd('.')?.lowercase() ?: return null
+        return if (adHosts.any { host == it || host.endsWith(".$it") }) {
+            WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(byteArrayOf()))
+        } else null
+    }
+
+    private companion object {
+        val adHosts = setOf(
+            "adnxs.com",
+            "adsrvr.org",
+            "adsterra.com",
+            "doubleclick.net",
+            "googlesyndication.com",
+            "googleadservices.com",
+            "monetag.com",
+            "popads.net",
+            "popcash.net",
+            "propellerads.com",
+            "taboola.com",
+            "outbrain.com",
+        )
     }
 }
 
@@ -267,3 +311,4 @@ private const val SCROLL_PX = 72
 private const val EDGE = 0.06f
 private const val FOCUS_ATTEMPTS = 30
 private const val NOTICE_MILLIS = 3_000L
+
