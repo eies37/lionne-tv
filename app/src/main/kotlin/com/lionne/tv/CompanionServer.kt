@@ -1,6 +1,7 @@
 package com.lionne.tv
 
 import android.util.Log
+import android.util.Base64
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -8,7 +9,6 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.security.SecureRandom
-import java.util.Base64
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -23,7 +23,7 @@ internal class CompanionServer(
     private val random = SecureRandom()
     val pin: String = (100000 + random.nextInt(900000)).toString()
     private val token = ByteArray(32).also(random::nextBytes).let {
-        Base64.getUrlEncoder().withoutPadding().encodeToString(it)
+        Base64.encodeToString(it, Base64.NO_WRAP or Base64.URL_SAFE or Base64.NO_PADDING)
     }
     private val running = AtomicBoolean(false)
     private val workers = Executors.newFixedThreadPool(3)
